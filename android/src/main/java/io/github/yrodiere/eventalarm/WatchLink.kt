@@ -19,7 +19,7 @@ internal class WatchLink(context: Context) : AutoCloseable {
     private val picker = DefaultPebbleAndroidAppPicker.getInstance(context).apply { enableAutoSelect = false }
 
     companion object {
-        @JvmField val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
+        val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
         private const val PHONE = "coredevices.coreapp"
         private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
         private val pending = ConcurrentHashMap<Int, Channel<String>>()
@@ -28,9 +28,9 @@ internal class WatchLink(context: Context) : AutoCloseable {
             pending[request]?.trySend(watch)
         }
 
-        @JvmStatic fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
+        fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
 
-        @JvmStatic fun reminder(row: JSONObject, cancel: Boolean): Map<Int, PebbleDictionaryItem> = buildMap {
+        fun reminder(row: JSONObject, cancel: Boolean): Map<Int, PebbleDictionaryItem> = buildMap {
             put(1, number(row.getLong("id")))
             put(2, number(row.getLong("due")))
             if (cancel) put(4, number(1))
