@@ -1,6 +1,5 @@
 <resources>
-    <string name="app_name">Event Alarm for Pebble</string>
-    <string name="screen_title">Event Alarm · Pebble Companion</string>
+    <string name="app_name">Event Alarm Companion for Pebble</string>
     <string name="snooze_summary">How long the watch waits before ringing again after a snooze.</string>
     <string name="timeout_summary">How long an alarm rings before the watch snoozes it automatically.</string>
     <string name="catchup_summary">How far back the watch checks for missed reminders when it starts or syncs.</string>

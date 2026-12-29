@@ -4,7 +4,7 @@ event-alarm is a Pebble watchapp for persistent, vibrating calendar reminders. T
 
 ## Development
 
-Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. Both the build and CI include the other watches listed in [package.json](package.json) on a best-effort basis.
+Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. The PBW also includes Pebble 2 Duo (`flint`) and Pebble Round 2 (`gabbro`). Event Alarm Companion for Pebble requires Android 15 or later.
 
 ```sh
 pebble build

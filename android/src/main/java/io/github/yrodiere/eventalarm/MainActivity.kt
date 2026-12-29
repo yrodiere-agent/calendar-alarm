@@ -12,7 +12,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
@@ -32,18 +33,17 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
-        }
+        val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (light) bars else 0, bars)
         val scroll = ScrollView(this)
         form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(24))
         }
         scroll.setOnApplyWindowInsetsListener { view, insets ->
-            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            val padding = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
             insets
         }
         scroll.addView(form)
@@ -178,7 +178,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         form.removeAllViews()
-        label(form, getString(R.string.screen_title), MaterialR.style.TextAppearance_Material3_HeadlineMedium)
+        label(form, getString(R.string.app_name), MaterialR.style.TextAppearance_Material3_HeadlineMedium)
         message = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
         val buttons = LinearLayout(this).apply { setPadding(0, dp(8), 0, 0) }
         form.addView(buttons)

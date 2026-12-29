@@ -73,3 +73,7 @@ Use Material Design controls in the Android companion. Display snooze, unanswere
 ## CORE-010 Due-time delivery fallback (deferred)
 
 When Android signals that a calendar reminder is due and advance sync missed it, the companion must attempt immediate delivery to the connected watch, including during deep Doze. Apply the current calendar and event filters. If both delivery paths observe the same reminder, it rings only once and keeps any existing snooze or dismissal.
+
+## CORE-011 Supported devices
+
+Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later models once their SDK target is available and verified. The Android companion requires Android 15 (API 35) or later. Its launcher label and screen title both read “Event Alarm Companion for Pebble”.

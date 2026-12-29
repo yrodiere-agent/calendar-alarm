@@ -1,7 +1,7 @@
 package io.github.yrodiere.eventalarm
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class ReminderWindowTest {
     @Test fun keepsLatestMissedReminderAndDistinctUpcomingDeadlines() {
