@@ -1,6 +1,6 @@
 # event-alarm
 
-event-alarm is a planned Pebble watchapp that turns calendar event reminders into persistent, vibrating alerts. The goal is to receive reminders from the user’s phone. The phone integration is still to be determined.
+event-alarm is a planned Pebble watchapp that turns calendar event reminders into persistent, vibrating alerts. A planned [Android companion](android/) will read reminders from the phone’s calendar provider and synchronize them to the watch.
 
 The current C source is the SDK button demo. Calendar reminders and alarm behavior are still to be implemented.
 

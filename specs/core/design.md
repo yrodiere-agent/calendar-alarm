@@ -1,0 +1,33 @@
+# Calendar alarm design discussion
+
+## Calendar data for CORE-001 and CORE-002
+
+Pebble's Android integration reads event instances and alert/default reminder offsets through Android CalendarContract. Google and Outlook are both in scope when their events and reminders are present in that provider. Device verification is pending. The built-in Calendar plugin respects Pebble's enabled calendars, but publishes only the calendar name and event details. Instance IDs are list positions. Two calendars with the same name cannot reliably be distinguished, and a reordered list cannot identify a previously scheduled reminder. The feed also defaults to ten events over a seven-day window. [Android calendar reader](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/calendar/AndroidSystemCalendar.kt) and [Calendar plugin](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/plugin/CalendarPlugin.kt).
+
+Use an Android companion reading CalendarContract with calendar permission for the first release. Exposing reminder times and stable identifiers in the official plugin is a separate upstream task. The [Arc View companion](https://github.com/lnbot/arc-view-companion) syncs events to its own watchface; its documented interface does not establish a reusable reminder feed. Use Android calendar visibility as the initial selection unless Pebble provides a supported selection API. Store user exclusions by provider calendar ID so identically named calendars can be selected independently.
+
+## Watch scheduling for CORE-003 and CORE-004
+
+The firmware alarm service adjusts its timer when the next alarm changes and schedules snoozes separately. Its alarm popup provides a reference for watch interaction. [Alarm service](https://github.com/coredevices/PebbleOS/blob/main/pebble/apps/common/services/alarms/alarm.c) and [alarm popup](https://github.com/coredevices/PebbleOS/blob/main/pebble/apps/common/popups/alarm_popup.c).
+
+Proposed design: persist upcoming reminder deadlines and snoozes on the watch, arm a public Wakeup for the earliest deadline, deliver the armed reminder on wakeup, then arm the next deadline. This avoids exhausting the eight-wakeup quota and can deliver cached alarms while disconnected. The SDK also documents a one-minute scheduling conflict window, so closely spaced deadlines need an explicit delivery policy. [Wakeup API](https://developer.repebble.com/docs/c/Foundation/Wakeup/).
+
+Use Android calendar change notifications to trigger a fresh query. Evaluate a [content URI-triggered job](https://developer.android.com/reference/android/app/job/JobInfo.TriggerContentUri) for changes while the companion process is absent. Reconcile on reconnect and use periodic phone work as a fallback. Android may defer background jobs. Measure edit-to-watch latency on a locked phone, including reminder-only edits and deletions. Query far enough back to cover the configured catch-up window and reconcile with persisted handled reminders before ringing.
+
+Compare the revised schedule with the last acknowledged watch schedule. Prefer a supported background delivery path if one can be verified on emery. Verify it by editing an imminent reminder while another app is visible, checking both that the screen stays on that app throughout sync and that the revised alarm fires. The documented worker API excludes AppMessage, so a worker alone cannot receive the proposed phone update. [Background worker guide](https://developer.repebble.com/guides/events-and-services/background-worker/).
+
+As a fallback, if a near-term wakeup needs adding, moving or cancelling, request a watchapp launch and exchange the revision when the app signals readiness. Acknowledge after persisting and rearming, and retry the latest pending revision on reconnection. Batch nonurgent changes ahead of their deadlines. Bound the sync handshake so a failed exchange also releases the foreground. Apply auto-close only to a session opened for sync. Verify on emery that the launch and handshake can be distinguished from manual use, including when event-alarm was already open. The [PebbleKit Classic start listener](https://github.com/coredevices/mobileapp/blob/master/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/pebblekit/classic/io/rebble/libpebblecommon/pebblekit/classic/PebbleKitClassicStartListeners.kt) implements an explicit app launch. Verify foreground interruption and delivery latency on emery before settling the urgency threshold. Cached reminders continue to fire offline; a disconnected watch cannot apply an edit until delivery.
+
+## Packaging and distribution for CORE-005
+
+Keep the Android companion in `android/` alongside the existing Pebble project. Shared behavior belongs in the core requirements. A change to the phone/watch protocol can then ship with both implementations and a common verification scenario. Account for version skew when users update one device first. The [deferred upstream proposal](../pebble-calendar-plugin/proposal.md) has its own scope.
+
+Google Play charges a one-time US$25 publisher registration fee. The main F-Droid repository requires inclusion review, including source, license and build checks. Both conditions trigger the next choice in CORE-005. [Play Console registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en) and [F-Droid inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/).
+
+Plan tagged GitHub Releases with a consistently signed companion APK, a compatible PBW and watch installation instructions. Link the release source for Obtainium to track APK updates. Users install the PBW through the Pebble mobile app. Verify both installation paths and an APK upgrade before the first release. [Obtainium](https://obtainium.imranr.dev/).
+
+## Attendance filtering for CORE-006
+
+Classify each occurrence using the calendar user's own response. An invitation awaiting a reply and a personal appointment are separate cases, so disabling unanswered invitations can preserve personal reminders. Providers can omit attendance data. Use the no-known-response group when the companion cannot establish invitation or response status. Verify personal appointments and unanswered invitations from both Google Calendar and Outlook on Android. [Android attendance statuses](https://developer.android.com/reference/android/provider/CalendarContract.AttendeesColumns).
+
+Proposed defaults for review include every attendance group except declined and all values for duration type and availability. Classify missing or unrecognized availability as unknown so users can choose how to handle it.
