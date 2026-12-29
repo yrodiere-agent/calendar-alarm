@@ -1,8 +1,6 @@
 # event-alarm
 
-event-alarm is a planned Pebble watchapp that turns calendar event reminders into persistent, vibrating alerts. A planned [Android companion](android/) will read reminders from the phone’s calendar provider and synchronize them to the watch.
-
-The current C source is the SDK button demo. Calendar reminders and alarm behavior are still to be implemented.
+event-alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The watch caches reminders, requests a firmware wakeup for the next deadline, and offers Snooze and Dismiss. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
 
 ## Development
 
@@ -15,11 +13,20 @@ pebble install --emulator emery --vnc
 
 See the [verification skill](.agents/skills/pebble-verify/SKILL.md) for logs, screenshots and interaction checks, and the [Pebble SDK documentation](https://developer.repebble.com/) for the C API.
 
-### Finding your way around
+### Try a reminder
 
-The starter lives in [src/c/event-alarm.c](src/c/event-alarm.c). Its `main` initializes a single window and enters the event loop. The window owns a text layer, and `prv_click_config_provider` registers the starter’s Up, Down and Select handlers. The `pebble.watchapp.watchface` flag in [package.json](package.json) identifies the app type. Optional directories are `src/pkjs/` for phone-side JavaScript, `worker_src/c/` for a background worker and `resources/` for bundled assets. On-watch Alloy JavaScript is available on emery and gabbro only.
+With the watchapp open in the emery emulator, run:
 
-Start with the [C watchface tutorial](https://developer.repebble.com/tutorials/watchface-tutorial/part1.md), [button guide](https://developer.repebble.com/guides/events-and-services/buttons.md) or [layer guide](https://developer.repebble.com/guides/user-interfaces/layers.md). For resources, graphics, communication, services, debugging, design or publishing, search the [SDK page index](https://developer.repebble.com/llms.txt). Prefer its Markdown links when reading from the terminal.
+```sh
+deadline=$(($(date +%s) + 60))
+pebble send-app-message --emulator emery --vnc --uint 0=1 1=42 2=$deadline --string '3=Project review'
+```
+
+Press Back to leave the app. At the deadline the watch should open the alarm. While ringing, Up or Back snoozes, Down dismisses, and Select has no effect. An unanswered alarm snoozes after 30 seconds. After snooze or dismissal, the next already-due alarm appears immediately. Otherwise the watch returns directly to the watchface.
+
+The numeric message keys are declared in [package.json](package.json). Version 1 accepts unsigned 32-bit integers. Each reminder has a nonzero occurrence ID shared by its reminders, a Unix timestamp in seconds, and a title of up to 63 UTF-8 bytes. Repeating an update with the same ID and timestamp updates its title. To cancel a pending reminder, send the same keys 0–2 with `--uint` and include `4=1`. To reschedule, cancel the old deadline and send the new one. To configure snooze, unanswered timeout and catch-up in seconds, send keys 0, 5, 6 and 7 together. Their defaults are 600, 30 and 43200.
+
+The prototype holds 24 records, including snoozes and handled reminder history. Handled records are reusable after seven days. The receiver currently logs a full store on the watch. The companion retries unconfirmed changes. Each watch acknowledgement covers one update.
 
 ## Contributing
 
