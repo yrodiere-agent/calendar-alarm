@@ -32,10 +32,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
-        val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (light) bars else 0, bars)
         val scroll = ScrollView(this)
         form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -48,6 +44,10 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(form)
         setContentView(scroll)
+        val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
+        val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (light) bars else 0, bars)
         render()
         SyncJob.enable(this)
     }
