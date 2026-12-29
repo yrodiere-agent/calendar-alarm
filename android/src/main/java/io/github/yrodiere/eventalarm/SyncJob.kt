@@ -10,6 +10,8 @@ import android.os.PersistableBundle
 import android.provider.CalendarContract
 import android.util.Log
 import org.json.JSONObject
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -28,14 +30,15 @@ class SyncJob : JobService() {
             val trigger = JobInfo.TriggerContentUri(CalendarContract.CONTENT_URI,
                 JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS)
             c.scheduler.schedule(job(c, CHANGES).addTriggerContentUri(trigger)
-                .setTriggerContentUpdateDelay(1000).setTriggerContentMaxDelay(3000).build())
+                .setTriggerContentUpdateDelay(Duration.ofSeconds(1).toMillis())
+                .setTriggerContentMaxDelay(Duration.ofSeconds(3).toMillis()).build())
         }
 
         fun enable(c: Context) {
             if (c.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return
             if (c.scheduler.getPendingJob(CHANGES) == null) observe(c)
             if (c.scheduler.getPendingJob(PERIODIC) == null)
-                c.scheduler.schedule(job(c, PERIODIC).setPeriodic(15 * 60 * 1000L).setPersisted(true).build())
+                c.scheduler.schedule(job(c, PERIODIC).setPeriodic(Duration.ofMinutes(15).toMillis()).setPersisted(true).build())
             request(c)
         }
 
@@ -61,12 +64,12 @@ class SyncJob : JobService() {
     private fun sendTestReminder() {
         WatchLink(this).use { link ->
             link.open()
-            val due = System.currentTimeMillis() / 1000 + 5
+            val due = Instant.now().plusSeconds(5).epochSecond
             val row = JSONObject().put("id", 0xffffffffL).put("due", due)
                 .put("start", due).put("title", "Test reminder").put("allDay", false)
             link.apply(WatchLink.reminder(row, false))
             status("Watch confirmed the test reminder", "testResult")
-            link.apply(mapOf(11 to WatchLink.number(1)))
+            link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
         }
     }
 
@@ -110,12 +113,12 @@ class SyncJob : JobService() {
     }
 
     private fun synchronize(resend: Boolean) {
-        val desired = CalendarReader(this).read(System.currentTimeMillis() / 1000)
+        val desired = CalendarReader(this).read(Instant.now().epochSecond)
         val known = getSharedPreferences("watch", 0)
         val settings = getSharedPreferences("settings", 0)
-        val snooze = settings.getInt("snooze", 600).toLong()
-        val timeout = settings.getInt("timeout", 30).toLong()
-        val catchup = settings.getInt("catchup", 43200).toLong()
+        val snooze = AlarmInterval.SNOOZE.secondsIn(settings).toLong()
+        val timeout = AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings).toLong()
+        val catchup = AlarmInterval.CATCHUP.secondsIn(settings).toLong()
         val intervals = "$snooze:$timeout:$catchup"
         val previousConfig = known.getString("config", "").orEmpty()
         val obsolete = known.all.keys - "config" - desired.keys
@@ -128,7 +131,7 @@ class SyncJob : JobService() {
         WatchLink(this).use { link ->
             link.open()
             if (resend || intervals != previousConfig) {
-                link.apply(mapOf(5 to WatchLink.number(snooze), 6 to WatchLink.number(timeout), 7 to WatchLink.number(catchup)))
+                link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
                 known.edit().putString("config", intervals).store()
             }
             for (key in obsolete) {
@@ -144,7 +147,7 @@ class SyncJob : JobService() {
                 link.apply(WatchLink.reminder(JSONObject(row), false))
                 known.edit().putString(key, row).store()
             }
-            link.apply(mapOf(11 to WatchLink.number(1)))
+            link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
             status("${desired.size} calendar reminders · watch confirmed")
         }
     }

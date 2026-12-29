@@ -5,7 +5,13 @@ import android.content.DialogInterface
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.os.Bundle
+import java.time.Duration
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.tabs.TabLayout
 import android.provider.CalendarContract.Calendars
 import android.util.TypedValue
 import android.view.Gravity
@@ -23,6 +29,8 @@ import com.google.android.material.textview.MaterialTextView
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
+    private enum class Page(val title: String) { SETTINGS("Settings"), CALENDARS("Calendars"), UPCOMING("Upcoming") }
+    private var page = Page.SETTINGS
     private lateinit var form: LinearLayout
     private val settings by lazy { getSharedPreferences("settings", 0) }
     private val status by lazy { getSharedPreferences("status", 0) }
@@ -37,13 +45,31 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(24))
         }
-        scroll.setOnApplyWindowInsetsListener { view, insets ->
+        page = Page.entries.firstOrNull { it.name == state?.getString("page") } ?: Page.SETTINGS
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val toolbar = MaterialToolbar(this).apply { setTitle(R.string.app_name) }
+        root.addView(toolbar)
+        setSupportActionBar(toolbar)
+        val tabs = TabLayout(this)
+        for (destination in Page.entries) tabs.addTab(tabs.newTab().setText(destination.title), destination == page)
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                page = Page.entries[tab.position]
+                render()
+                scroll.scrollTo(0, 0)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
+        root.addView(tabs)
+        root.addView(scroll)
+        root.setOnApplyWindowInsetsListener { view, insets ->
             val padding = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
             insets
         }
         scroll.addView(form)
-        setContentView(scroll)
+        setContentView(root)
         val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
         val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
             WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
@@ -52,9 +78,15 @@ class MainActivity : AppCompatActivity() {
         SyncJob.enable(this)
     }
 
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putString("page", page.name)
+    }
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     private fun showStatus() {
+        if (page != Page.SETTINGS) return
         val result = status.getString("testResult", "").orEmpty()
         testResult.text = result
         testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
@@ -107,10 +139,11 @@ class MainActivity : AppCompatActivity() {
         form.addView(choice)
     }
 
-    private fun group(title: String, key: String, description: Int, vararg values: String) {
+    private fun group(title: String, key: String, description: Int, values: List<FilterChoice>) {
         heading(title)
         supportingText(form, description)
-        for (value in values) {
+        for (choice in values) {
+            val value = choice.key
             val name = if (key == "response" && value == "unknown") "No known invitation response"
                 else value.replaceFirstChar { it.uppercaseChar() }
             check(key, value, name)
@@ -118,10 +151,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun duration(total: Int): String {
-        if (total == 0) return "0 seconds"
-        return listOf(total / 3600 to "hour", total / 60 % 60 to "minute", total % 60 to "second")
-            .filter { it.first > 0 }
-            .joinToString(" ") { (count, unit) -> if (count == 1) "1 $unit" else "$count ${unit}s" }
+        val time = Duration.ofSeconds(total.toLong())
+        val parts = buildList {
+            if (time.toHours() > 0) add(Measure(time.toHours(), MeasureUnit.HOUR))
+            if (time.toMinutesPart() > 0) add(Measure(time.toMinutesPart(), MeasureUnit.MINUTE))
+            if (time.toSecondsPart() > 0 || isEmpty()) add(Measure(time.toSecondsPart(), MeasureUnit.SECOND))
+        }
+        val formatter = MeasureFormat.getInstance(resources.configuration.locales[0], MeasureFormat.FormatWidth.WIDE)
+        return formatter.formatMeasures(*parts.toTypedArray())
     }
 
     private fun wheel(row: LinearLayout, name: String, maximum: Int, initial: Int): NumberPicker {
@@ -140,7 +177,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun timing(title: String, key: String, description: Int, fallback: Int, minimum: Int, maximum: Int) {
+    private fun timing(title: String, interval: AlarmInterval, description: Int) {
+        val minimum = interval.minimum.seconds.toInt()
+        val maximum = interval.maximum.seconds.toInt()
         val setting = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -150,22 +189,23 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
         }
         fun summary(seconds: Int) = "$title  ·  ${duration(seconds)}"
-        val headline = label(setting, summary(settings.getInt(key, fallback)), MaterialR.style.TextAppearance_Material3_BodyLarge)
+        val headline = label(setting, summary(interval.secondsIn(settings)), MaterialR.style.TextAppearance_Material3_BodyLarge)
         supportingText(setting, description)
         form.addView(setting)
         setting.setOnClickListener {
-            val value = settings.getInt(key, fallback)
+            val value = Duration.ofSeconds(interval.secondsIn(settings).toLong())
             val row = LinearLayout(this).apply { setPadding(dp(12), dp(16), dp(12), 0) }
-            val hours = wheel(row, "Hours", maximum / 3600, value / 3600)
-            val minutes = wheel(row, "Minutes", 59, value / 60 % 60)
-            val seconds = wheel(row, "Seconds", 59, value % 60)
+            val hours = wheel(row, "Hours", Duration.ofSeconds(maximum.toLong()).toHours().toInt(), value.toHours().toInt())
+            val minutes = wheel(row, "Minutes", 59, value.toMinutesPart())
+            val seconds = wheel(row, "Seconds", 59, value.toSecondsPart())
             val dialog = MaterialAlertDialogBuilder(this).setTitle(title).setView(row)
                 .setNegativeButton("Cancel", null).setPositiveButton("Save", null).show()
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 row.clearFocus()
-                val total = hours.value * 3600 + minutes.value * 60 + seconds.value
+                val total = Duration.ofHours(hours.value.toLong()).plusMinutes(minutes.value.toLong())
+                    .plusSeconds(seconds.value.toLong()).seconds.toInt()
                 if (total in minimum..maximum) {
-                    settings.edit().putInt(key, total).apply()
+                    settings.edit().putInt(interval.key, total).apply()
                     headline.text = summary(total)
                     SyncJob.request(this)
                     dialog.dismiss()
@@ -178,7 +218,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         form.removeAllViews()
-        label(form, getString(R.string.app_name), MaterialR.style.TextAppearance_Material3_HeadlineMedium)
+        when (page) {
+            Page.UPCOMING -> {
+                label(form, "Upcoming reminders will appear here in a future release.", MaterialR.style.TextAppearance_Material3_BodyMedium)
+                return
+            }
+            Page.CALENDARS -> {
+                if (hasCalendarAccess()) calendars() else permissionButton()
+                return
+            }
+            Page.SETTINGS -> Unit
+        }
         message = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
         val buttons = LinearLayout(this).apply { setPadding(0, dp(8), 0, 0) }
         form.addView(buttons)
@@ -186,29 +236,38 @@ class MainActivity : AppCompatActivity() {
         testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
         testResult.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         showStatus()
-        if (checkSelfPermission(READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+        if (!hasCalendarAccess()) {
             message.visibility = View.GONE
-            form.addView(button("Allow calendar access", MaterialR.attr.materialButtonOutlinedStyle) {
-                requestPermissions(arrayOf(READ_CALENDAR), 1)
-            })
+            permissionButton()
             return
         }
         val sync = button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) { SyncJob.request(this, resend = true) }
         buttons.addView(sync, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         heading("Alarm timing")
-        timing("Snooze", "snooze", R.string.snooze_summary, 600, 1, 86400)
-        timing("Auto-snooze timeout", "timeout", R.string.timeout_summary, 30, 1, 86400)
-        timing("Catch-up window", "catchup", R.string.catchup_summary, 43200, 0, 604800)
+        timing("Snooze", AlarmInterval.SNOOZE, R.string.snooze_summary)
+        timing("Auto-snooze timeout", AlarmInterval.AUTO_SNOOZE_TIMEOUT, R.string.timeout_summary)
+        timing("Catch-up window", AlarmInterval.CATCHUP, R.string.catchup_summary)
+        group("Attendance", "response", R.string.attendance_summary, Attendance.entries)
+        group("Event duration", "duration", R.string.duration_summary, EventLength.entries)
+        group("Availability", "availability", R.string.availability_summary, Availability.entries)
+    }
+
+    private fun hasCalendarAccess() = checkSelfPermission(READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    private fun permissionButton() {
+        form.addView(button("Allow calendar access", MaterialR.attr.materialButtonOutlinedStyle) {
+            requestPermissions(arrayOf(READ_CALENDAR), 1)
+        })
+    }
+
+    private fun calendars() {
         heading("Visible calendars")
         supportingText(form, R.string.calendar_summary)
         val columns = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME)
         contentResolver.query(Calendars.CONTENT_URI, columns, "${Calendars.VISIBLE}=1", null,
             Calendars.CALENDAR_DISPLAY_NAME)?.use { c ->
-            while (c.moveToNext()) check("calendar", c.getString(0), "${c.getString(1)} · ${c.getString(2)}")
+            while (c.moveToNext()) check("calendar", c.text(Calendars._ID), "${c.text(Calendars.CALENDAR_DISPLAY_NAME)} · ${c.text(Calendars.ACCOUNT_NAME)}")
         }
-        group("Attendance", "response", R.string.attendance_summary, "accepted", "tentative", "declined", "unanswered", "unknown")
-        group("Event duration", "duration", R.string.duration_summary, "timed", "all-day")
-        group("Availability", "availability", R.string.availability_summary, "busy", "free", "tentative", "unknown")
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {

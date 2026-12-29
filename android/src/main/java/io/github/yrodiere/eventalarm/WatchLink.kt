@@ -8,6 +8,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -21,6 +23,11 @@ internal class WatchLink(context: Context) : AutoCloseable {
     companion object {
         val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
         private const val PHONE = "coredevices.coreapp"
+        private val transmissionTimeout = 12.seconds
+        private val acknowledgementTimeout = 4.seconds
+        private val selectionTimeout = 5.seconds
+        private val launchPollInterval = 500.milliseconds
+        private const val LAUNCH_ATTEMPTS = 8
         private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
         private val pending = ConcurrentHashMap<Int, Channel<String>>()
 
@@ -31,24 +38,27 @@ internal class WatchLink(context: Context) : AutoCloseable {
         fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
 
         fun reminder(row: JSONObject, cancel: Boolean): Map<Int, PebbleDictionaryItem> = buildMap {
-            put(1, number(row.getLong("id")))
-            put(2, number(row.getLong("due")))
-            if (cancel) put(4, number(1))
+            put(WatchProtocol.OCCURRENCE, number(row.getLong("id")))
+            put(WatchProtocol.DEADLINE, number(row.getLong("due")))
+            if (cancel) put(WatchProtocol.CANCEL, number(1))
             else {
-                put(8, number(row.getLong("start")))
-                put(12, number(if (row.getBoolean("allDay")) 1 else 0))
-                put(3, PebbleDictionaryItem.Text(row.getString("title")))
+                put(WatchProtocol.EVENT_START, number(row.getLong("start")))
+                put(WatchProtocol.ALL_DAY, number(if (row.getBoolean("allDay")) 1 else 0))
+                put(WatchProtocol.TITLE, PebbleDictionaryItem.Text(row.getString("title")))
             }
         }
     }
 
     private suspend fun exchange(fields: Map<Int, PebbleDictionaryItem>): Boolean {
         val request = sequence.updateAndGet { if (it == Int.MAX_VALUE) 1 else it + 1 }
-        val packet = fields.mapKeys { it.key.toUInt() } + mapOf(0u to number(1), 9u to number(request.toLong()))
+        val packet = fields.mapKeys { it.key.toUInt() } + mapOf(
+            WatchProtocol.VERSION.toUInt() to number(WatchProtocol.CURRENT_VERSION),
+            WatchProtocol.REQUEST.toUInt() to number(request.toLong())
+        )
         val replies = Channel<String>(Channel.UNLIMITED)
         pending[request] = replies
         try {
-            val results = withTimeout(12000) { sender.sendDataToPebble(APP, packet) }
+            val results = withTimeout(transmissionTimeout) { sender.sendDataToPebble(APP, packet) }
             check(!results.isNullOrEmpty()) { "Waiting for the paired Pebble" }
             val outstanding = mutableSetOf<String>()
             for ((watch, result) in results) {
@@ -59,7 +69,7 @@ internal class WatchLink(context: Context) : AutoCloseable {
                     else -> error("PebbleKit 2 delivery failed: $result")
                 }
             }
-            withTimeout(4000) {
+            withTimeout(acknowledgementTimeout) {
                 while (outstanding.isNotEmpty()) outstanding.remove(replies.receive())
             }
             return true
@@ -72,11 +82,11 @@ internal class WatchLink(context: Context) : AutoCloseable {
     // SyncJob serializes calls on its interruptible background executor.
     fun open() = runBlocking {
         check(PHONE in picker.getAllEligibleApps()) { "Install the Pebble mobile app" }
-        withTimeout(5000) { picker.selectApp(PHONE) }
+        withTimeout(selectionTimeout) { picker.selectApp(PHONE) }
         if (exchange(emptyMap())) return@runBlocking
-        withTimeout(12000) { sender.startAppOnTheWatch(APP) }
-        repeat(8) {
-            delay(500)
+        withTimeout(transmissionTimeout) { sender.startAppOnTheWatch(APP) }
+        repeat(LAUNCH_ATTEMPTS) {
+            delay(launchPollInterval)
             if (exchange(emptyMap())) return@runBlocking
         }
         error("Waiting for Event Alarm to open on the watch")

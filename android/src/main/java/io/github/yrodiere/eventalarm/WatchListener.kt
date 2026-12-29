@@ -14,7 +14,7 @@ class WatchListener : BasePebbleListenerService() {
     override suspend fun onMessageReceived(
         watchappUUID: UUID, data: PebbleDictionary, watch: WatchIdentifier
     ): ReceiveResult {
-        val token = data[10u] as? PebbleDictionaryItem.UInt32 ?: return ReceiveResult.Nack
+        val token = data[WatchProtocol.APPLIED.toUInt()] as? PebbleDictionaryItem.UInt32 ?: return ReceiveResult.Nack
         if (watchappUUID != WatchLink.APP) return ReceiveResult.Nack
         WatchLink.applied(token.value.toInt(), watch.value)
         return ReceiveResult.Ack

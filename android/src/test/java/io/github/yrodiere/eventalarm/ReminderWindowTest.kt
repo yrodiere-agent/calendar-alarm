@@ -1,13 +1,26 @@
 package io.github.yrodiere.eventalarm
 
+import java.time.Duration
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class ReminderWindowTest {
-    @Test fun keepsLatestMissedReminderAndDistinctUpcomingDeadlines() {
-        val times = listOf(70L, 80L, 90L, 100L, 101L, 101L, 86500L, 86501L)
-        assertEquals(listOf(100L, 101L, 86500L), ReminderWindow.deadlines(times, 100, 80))
-        assertEquals(listOf(80L), ReminderWindow.deadlines(listOf(79L, 80L), 100, 80))
-        assertEquals(emptyList<Long>(), ReminderWindow.deadlines(times, 99000, 98990))
+    private val now = Instant.parse("2026-07-01T10:00:00Z").epochSecond
+    private val cutoff = now - Duration.ofHours(12).seconds
+    private val horizon = now + Duration.ofDays(1).seconds
+
+    @Test fun keepsLatestDueReminderAndDistinctUpcomingDeadlines() {
+        val upcoming = now + Duration.ofMinutes(15).seconds
+        val triggers = listOf(cutoff, now - 1, now, upcoming, upcoming, horizon, horizon + 1)
+        assertEquals(listOf(now, upcoming, horizon), ReminderWindow.deadlines(triggers, now, cutoff))
+    }
+
+    @Test fun includesExactCatchupBoundary() {
+        assertEquals(listOf(cutoff), ReminderWindow.deadlines(listOf(cutoff - 1, cutoff), now, cutoff))
+    }
+
+    @Test fun excludesRemindersOutsideWindow() {
+        assertEquals(emptyList<Long>(), ReminderWindow.deadlines(listOf(cutoff - 1, horizon + 1), now, cutoff))
     }
 }

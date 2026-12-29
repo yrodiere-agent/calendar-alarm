@@ -68,6 +68,8 @@ The Android companion offers a Test reminder button that works without calendar 
 
 ## CORE-009 Android settings
 
+Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. In a follow-up, Upcoming must show at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Display the list limit on the screen.
+
 Use Material Design controls in the Android companion. Display snooze, unanswered timeout and catch-up as readable durations. Users can choose hours, minutes and seconds, save their choice or cancel without changing the setting.
 
 ## CORE-010 Due-time delivery fallback (deferred)
