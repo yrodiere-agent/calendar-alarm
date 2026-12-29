@@ -84,6 +84,13 @@ class CalendarIntegrationTest {
                 else -> fail("Unexpected wire type for $key")
             }
         }
-        assertEquals(setOf(1, 2, 4), WatchLink.reminder(row, true).keys)
+        val allDay = WatchLink.reminder(row.put("allDay", true), false)
+        assertEquals(fields + (WatchProtocol.ALL_DAY to WatchLink.number(1)), allDay)
+        val identity = JSONObject().put("id", row.getLong("id")).put("due", row.getLong("due"))
+        assertEquals(mapOf(
+            WatchProtocol.OCCURRENCE to WatchLink.number(row.getLong("id")),
+            WatchProtocol.DEADLINE to WatchLink.number(row.getLong("due")),
+            WatchProtocol.CANCEL to WatchLink.number(1)
+        ), WatchLink.reminder(identity, true))
     }
 }
