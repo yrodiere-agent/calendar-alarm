@@ -6,11 +6,15 @@ Pebble's Android integration reads event instances and alert/default reminder of
 
 Use an Android companion reading CalendarContract with calendar permission for the first release. Exposing reminder times and stable identifiers in the official plugin is a separate upstream task. The [Arc View companion](https://github.com/lnbot/arc-view-companion) syncs events to its own watchface; its documented interface does not establish a reusable reminder feed. Use Android calendar visibility as the initial selection unless Pebble provides a supported selection API. Store user exclusions by provider calendar ID so identically named calendars can be selected independently.
 
+For the MVP, request `READ_CALENDAR` at runtime. Query visible calendars, expanded event instances and their associated alert reminder rows. For an explicit minute offset, subtract that offset from the occurrence start instant. An occurrence without a reminder row contributes no deadline. The emulator fixture exercises explicit offsets and an event with no reminder. Check the companion under its own permission grant as the earlier shell query exercised provider data only. [Android Calendar Provider](https://developer.android.com/identity/providers/calendar-provider).
+
 ## Watch scheduling for CORE-003 and CORE-004
 
 The firmware alarm service adjusts its timer when the next alarm changes and schedules snoozes separately. Its alarm popup provides a reference for watch interaction. [Alarm service](https://github.com/coredevices/PebbleOS/blob/main/pebble/apps/common/services/alarms/alarm.c) and [alarm popup](https://github.com/coredevices/PebbleOS/blob/main/pebble/apps/common/popups/alarm_popup.c).
 
 Proposed design: persist upcoming reminder deadlines and snoozes on the watch, arm a public Wakeup for the earliest deadline, deliver the armed reminder on wakeup, then arm the next deadline. This avoids exhausting the eight-wakeup quota and can deliver cached alarms while disconnected. The SDK also documents a one-minute scheduling conflict window, so closely spaced deadlines need an explicit delivery policy. [Wakeup API](https://developer.repebble.com/docs/c/Foundation/Wakeup/).
+
+For the first end-to-end test, open the installed watchapp while the companion and Pebble are connected. Use PebbleKit Classic and AppMessage to send a schedule revision with a reminder identity, event title and absolute trigger time for each entry. The watch acknowledges the revision after storing it and arming its wakeup. That acknowledgment distinguishes successful scheduling from a phone-side send. As time passes, refill the upcoming schedule even when the calendar has no new edits.
 
 Use Android calendar change notifications to trigger a fresh query. Evaluate a [content URI-triggered job](https://developer.android.com/reference/android/app/job/JobInfo.TriggerContentUri) for changes while the companion process is absent. Reconcile on reconnect and use periodic phone work as a fallback. Android may defer background jobs. Measure edit-to-watch latency on a locked phone, including reminder-only edits and deletions. Query far enough back to cover the configured catch-up window and reconcile with persisted handled reminders before ringing.
 
@@ -26,8 +30,20 @@ Google Play charges a one-time US$25 publisher registration fee. The main F-Droi
 
 Plan tagged GitHub Releases with a consistently signed companion APK, a compatible PBW and watch installation instructions. Link the release source for Obtainium to track APK updates. Users install the PBW through the Pebble mobile app. Verify both installation paths and an APK upgrade before the first release. [Obtainium](https://obtainium.imranr.dev/).
 
+Keep the Android application ID, release signing identity and watchapp UUID stable. Increase the APK version code on upgrades. The maintainer needs access to a recoverable release signing key and permission to publish release assets. Before tagging the first release, test the APK-to-APK upgrade with two release-signed builds and install the matching PBW from a phone without developer tooling. Document the install-source permission for the chosen APK installer and verify the installation path on the intended Android version and region. Android’s developer verification rollout can affect installation on certified devices. [Android app signing](https://developer.android.com/studio/publish/app-signing), [Android versioning](https://developer.android.com/studio/publish/versioning), [Android developer verification](https://developer.android.com/developer-verification) and [Obtainium release sources](https://github.com/ImranR98/Obtainium).
+
 ## Attendance filtering for CORE-006
 
 Classify each occurrence using the calendar user's own response. An invitation awaiting a reply and a personal appointment are separate cases, so disabling unanswered invitations can preserve personal reminders. Providers can omit attendance data. Use the no-known-response group when the companion cannot establish invitation or response status. Verify personal appointments and unanswered invitations from both Google Calendar and Outlook on Android. [Android attendance statuses](https://developer.android.com/reference/android/provider/CalendarContract.AttendeesColumns).
 
 Proposed defaults for review include every attendance group except declined and all values for duration type and availability. Classify missing or unrecognized availability as unknown so users can choose how to handle it.
+
+## Automated regression testing for CORE-001 through CORE-005
+
+Add repeatable tests alongside each implemented MVP behavior. Give each check a documented, noninteractive command that runs locally and in GitHub Actions, asserts an observable result and exits with a failure when that result differs. Routine verification should run unattended without an AI session, calendar account or paired watch.
+
+Run fast tests and builds on pull requests and pushes to main. Exercise the production scheduling logic with a controllable clock for reminder offsets, cancellations, dismissal and duplicate suppression. Use shared phone/watch message fixtures to catch incompatible protocol changes. Keep the existing all-target Pebble build and add the companion build when the Android project exists.
+
+Use emulator tests where the platform supplies part of the behavior. On Android, seed a disposable visible calendar with an alert and an event without a reminder, then edit and cancel an event and assert the resulting schedule. On emery, exercise a scheduled wakeup with the watchapp closed, dismiss the alert with a simulated button press and assert that it stays dismissed. Run reliable, bounded emulator checks in Actions for affected changes. Run slower checks on a schedule or before releases when their cost makes per-change runs impractical. Capture logs and relevant screenshots on failure so diagnosis can begin without rerunning the scenario.
+
+Use the paired Pixel 9 Pro and Pebble Time 2 for release acceptance and changes that affect real-device behavior, particularly official-app transport while the phone is locked, physical vibration and installation of release artifacts. This keeps hardware checks focused on what the independent emulators cannot establish.
