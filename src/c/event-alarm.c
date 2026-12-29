@@ -1,13 +1,7 @@
 #include <pebble.h>
 
-// One persistent record per (occurrence, original reminder deadline).
-enum { EMPTY, PENDING, SNOOZED, HANDLED, QUEUED, QUEUED_SNOOZE };
-enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11 };
-typedef struct {
-  uint32_t occurrence, deadline, due, state;
-  char title[64];
-  uint32_t start, all_day;
-} Reminder;
+#include "reminder.h"
+
 typedef struct { uint32_t snooze, timeout, catchup; } Settings;
 static Settings settings = {600, 30, 43200};
 static Reminder rows[ROWS];
@@ -197,30 +191,19 @@ static void receive(DictionaryIterator *d, void *ctx) {
   }
   uint32_t occ = integer(d, MESSAGE_KEY_Occurrence), deadline = integer(d, MESSAGE_KEY_Deadline);
   if (!occ || !deadline) { reconcile(false); acknowledge(d); return; }
-  int slot = -1;
-  uint32_t now = time(NULL);
-  for (int i = 0; i < ROWS; i++) {
-    if (rows[i].occurrence == occ && rows[i].deadline == deadline && rows[i].state) {
-      slot = i;
-      break;
-    }
-    if (slot < 0 && (!rows[i].state || (rows[i].state == HANDLED &&
-        ((occ == UINT32_MAX && rows[i].occurrence == occ && deadline > rows[i].deadline) ||
-         (now > rows[i].deadline && now - rows[i].deadline > 604800))))) slot = i;
-  }
+  int slot = reminder_slot(rows, occ, deadline, time(NULL));
   if (slot < 0 && integer(d, MESSAGE_KEY_Cancel)) { acknowledge(d); return; }
   if (slot < 0) { APP_LOG(APP_LOG_LEVEL_ERROR, "Reminder storage full"); return; }
   Reminder *r = &rows[slot];
   Reminder previous = *r;
   bool matches = r->occurrence == occ && r->deadline == deadline;
   if (integer(d, MESSAGE_KEY_Cancel)) {
-    if (matches && (r->state == PENDING || r->state == QUEUED) && slot != ringing) r->state = EMPTY;
-    else { acknowledge(d); return; }
+    if (!matches || !cancel_pending(r, slot == ringing)) { acknowledge(d); return; }
   } else {
     Tuple *title = dict_find(d, MESSAGE_KEY_Title);
     if (!title || title->type != TUPLE_CSTRING || title->length < 2 ||
         title->length > sizeof(r->title)) return;
-    if (!matches || !r->state) *r = (Reminder){occ, deadline, deadline, PENDING, "", 0, 0};
+    apply_deadline(r, occ, deadline);
     if (dict_find(d, MESSAGE_KEY_EventStart)) {
       r->start = integer(d, MESSAGE_KEY_EventStart);
       r->all_day = integer(d, MESSAGE_KEY_AllDay);

@@ -1,0 +1,62 @@
+"""Run from the repository root with a built PBW and a disposable emery emulator."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+from PIL import Image, ImageChops
+
+output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/event-alarm-emery-test"))
+output.mkdir(parents=True, exist_ok=True)
+
+
+def pebble(command, *args):
+    subprocess.run(["pebble", command, "--emulator", "emery", "--vnc", *args],
+                   check=True, timeout=120)
+
+
+def screenshot(name):
+    path = output / (name + ".png")
+    pebble("screenshot", "--no-open", str(path))
+    with Image.open(path) as image:
+        return image.convert("RGB")
+
+
+def assert_watchface(reference, name):
+    current = screenshot(name)
+    difference = ImageChops.difference(reference, current)
+    changed = sum(pixel != (0, 0, 0) for pixel in difference.getdata())
+    assert changed < current.width * current.height * 0.15, f"{name}: watchface differs"
+
+
+def send(packet):
+    numbers = [f"{k}={v}" for k, v in packet.items() if isinstance(v, int)]
+    strings = [f"{k}={v}" for k, v in packet.items() if isinstance(v, str)]
+    pebble("send-app-message", "--uint", *numbers, "--string", *strings)
+
+
+fixture = json.loads(Path("tests/fixtures/reminder.json").read_text())
+pebble("install")
+due = int(time.time()) + 22
+fixture["8"] = due + fixture["8"] - fixture["2"]
+fixture["2"] = due
+send(fixture)
+pebble("send-app-message", "--uint", "0=1", "11=1")
+time.sleep(4)
+face = screenshot("before")
+time.sleep(max(0, due + 2 - time.time()))
+alarm = screenshot("alarm")
+enlarged = output / "alarm-ocr.png"
+alarm.resize((alarm.width * 4, alarm.height * 4), Image.Resampling.NEAREST).save(enlarged)
+words = subprocess.check_output(["tesseract", str(enlarged), "stdout", "--psm", "6"], text=True)
+assert "orbit review" in words.lower(), words
+pebble("emu-button", "click", "down")
+time.sleep(2)
+assert_watchface(face, "dismissed")
+# Redeliver the identical packet, then let the phone-initiated session finish.
+pebble("install")
+send(fixture)
+pebble("send-app-message", "--uint", "0=1", "11=1")
+time.sleep(3)
+assert_watchface(face, "redelivered")

@@ -106,8 +106,6 @@ final class CalendarReader {
                 if (!included("calendar", c.getString(3)) || !included("duration", allDay ? "all-day" : "timed")
                         || !included("availability", available >= 0 && available < 3 ? availability[available] : "unknown")
                         || !included("response", response(c.getInt(5), event, c.getString(7), c.getString(12)))) continue;
-                long latest = 0;
-                SortedSet<Long> deadlines = new TreeSet<>();
                 long localStart = allDay ? Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
                         .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() : start;
                 List<Long> triggers = new ArrayList<>();
@@ -122,12 +120,7 @@ final class CalendarReader {
                         }
                     }
                 }
-                for (long due : triggers) {
-                    if (due < cutoff || due > now + DAY) continue;
-                    if (due <= now) latest = Math.max(latest, due);
-                    else deadlines.add(due);
-                }
-                if (latest != 0) deadlines.add(latest);
+                List<Long> deadlines = ReminderWindow.deadlines(triggers, now, cutoff);
                 if (deadlines.isEmpty()) continue;
                 long series = c.isNull(10) ? event : c.getLong(10);
                 long instance = !c.isNull(11) ? c.getLong(11) : !c.isNull(8) || !c.isNull(9) ? c.getLong(1) : 0;

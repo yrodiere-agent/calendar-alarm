@@ -28,6 +28,19 @@ The numeric message keys are declared in [package.json](package.json). Version 1
 
 The prototype holds 24 records, including snoozes and handled reminder history. Handled records are reusable after seven days. The receiver currently logs a full store on the watch. The companion retries unconfirmed changes. Each watch acknowledgement covers one update.
 
+## Automated verification
+
+Run these commands from the repository root. The Android emulator test needs a disposable API 36 emulator visible to adb. It creates and removes a local calendar. The emery test needs Pebble SDK 4.44, a disposable emery emulator on the default watchface, Tesseract with English data, and Python with Pillow. It installs the built PBW and records screenshots under `/tmp/event-alarm-emery-test` or `$TEST_ARTIFACTS`.
+
+```sh
+cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test
+gradle -p android assembleDebug testDebugUnitTest
+gradle -p android connectedDebugAndroidTest
+pebble build && uv run --with pillow python tests/emery.py
+```
+
+The phone encoder and emery test share a wire-format fixture. The emulator test moves its timestamps to a live deadline, reads the alarm title from the screen, presses Down, and checks the watchface after dismissal and redelivery. GitHub Actions runs these checks on pull requests and pushes to main.
+
 ## Contributing
 
 This is a hobby project. Issues and pull requests are welcome, though replies and reviews may take time. Feel free to fork it and take it in your own direction.
