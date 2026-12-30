@@ -73,7 +73,7 @@ internal class CalendarReader(private val context: Context) {
         }
     }
 
-    fun read(now: Long, firing: Long = 0): Map<String, String> = buildMap {
+    fun read(now: Long, firing: Long = 0, horizon: Long = now + Duration.ofDays(1).seconds): Map<String, String> = buildMap {
         val cutoff = now - AlarmInterval.CATCHUP.secondsIn(preferences)
         val uri = Instances.CONTENT_URI.buildUpon()
         // Provider all-day bounds are UTC dates. Their local end may be on the next UTC day.
@@ -105,7 +105,7 @@ internal class CalendarReader(private val context: Context) {
                     !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) continue
                 val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
                     .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else start
-                val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff, firing)
+                val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff, firing, horizon)
                 if (deadlines.isEmpty()) continue
                 val series = if (c.missing(Instances.ORIGINAL_ID)) event else c.long(Instances.ORIGINAL_ID)
                 val instance = when {

@@ -11,6 +11,7 @@ import android.provider.CalendarContract
 import android.util.Log
 import io.rebble.pebblekit2.PebbleKitProviderContract
 import io.rebble.pebblekit2.common.model.WatchIdentifier
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
@@ -111,7 +112,7 @@ class SyncJob : JobService() {
     private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
         val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
-            CalendarReader(this).read(now, firing) else emptyMap()
+            CalendarReader(this).read(now, firing, now + Duration.ofDays(31).seconds) else emptyMap()
         val delivered = getSharedPreferences("delivered", 0)
         // Keep ring history even if filters change or a zero catch-up window stops
         // returning the row between the exact alarm and a second provider signal.
@@ -121,9 +122,12 @@ class SyncJob : JobService() {
         val byDeadline = desired.entries.sortedBy { it.key.substringAfter(':').toLong() }
         val (elapsed, upcoming) = byDeadline.partition { it.key.substringAfter(':').toLong() <= now }
         DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
+        val state = getSharedPreferences("status", 0)
+        val snapshot = JSONArray()
+        upcoming.take(20).forEach { snapshot.put(JSONObject(it.value)) }
+        state.edit().putString("upcoming", snapshot.toString()).apply()
         val watchId = contentResolver.query(connectedWatches, arrayOf(PebbleKitProviderContract.ConnectedWatch.ID),
             null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        val state = getSharedPreferences("status", 0)
         state.edit().putString("currentWatch", watchId).apply()
         if (watchId == null) {
             status("Watch disconnected")
@@ -141,7 +145,7 @@ class SyncJob : JobService() {
         val timeout = AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings).toLong()
         val catchup = AlarmInterval.CATCHUP.secondsIn(settings).toLong()
         val intervals = "$snooze:$timeout:$catchup"
-        val cache = upcoming.take(OFFLINE_LIMIT)
+        val cache = upcoming.takeWhile { it.key.substringAfter(':').toLong() <= now + Duration.ofDays(1).seconds }.take(OFFLINE_LIMIT)
         val retained = (elapsed + cache).map { it.key }.toSet()
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this, listOf(WatchIdentifier(watchId))).use { link ->
@@ -160,6 +164,7 @@ class SyncJob : JobService() {
             fun cancel(key: String) {
                 val (id, deadline) = key.split(':')
                 val row = JSONObject().put("id", id.toLong()).put("due", deadline.toLong())
+                known.edit().putString(key, "cancel-pending").store()
                 link.apply(WatchLink.reminder(row, true))
                 known.edit().remove(key).store()
             }
@@ -184,7 +189,7 @@ class SyncJob : JobService() {
             for ((key, row) in admitted) {
                 if (!resend && row == known.getString(key, "")) continue
                 // Keep the identity even if the watch applies the update and the reply is lost.
-                known.edit().putString(key, "pending").store()
+                known.edit().putString(key, "pending:$row").store()
                 link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.OFFLINE_CACHE to WatchLink.number(1)))
                 known.edit().putString(key, row).store()
             }

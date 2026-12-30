@@ -40,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var form: LinearLayout
     private val settings by lazy { getSharedPreferences("settings", 0) }
     private val status by lazy { getSharedPreferences("status", 0) }
+    private var upcomingList: LinearLayout? = null
+    private var receipts: SharedPreferences? = null
     private var syncStatus: TextView? = null
     private lateinit var testResult: TextView
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> showStatus() }
@@ -148,10 +150,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun showStatus() {
         syncStatus?.text = status.getString("message", "Reading calendar…")
+        if (page == Page.UPCOMING) showUpcoming()
         if (page != Page.SETTINGS) return
         val result = status.getString("testResult", "").orEmpty()
         testResult.text = result
         testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun showUpcoming() {
+        val list = upcomingList ?: return
+        val current = status.getString("currentWatch", null)?.let { getSharedPreferences("watch.$it", 0) }
+        if (receipts !== current) {
+            receipts?.unregisterOnSharedPreferenceChangeListener(listener)
+            receipts = current
+            current?.registerOnSharedPreferenceChangeListener(listener)
+        }
+        list.removeAllViews()
+        val rows = org.json.JSONArray(status.getString("upcoming", "[]"))
+        val now = java.time.Instant.now().epochSecond
+        val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            val deadline = row.getLong("due")
+            if (deadline <= now) continue
+            val key = "${row.getLong("id")}:$deadline"
+            val receipt = current?.getString(key, null)
+            val delivery = when {
+                receipt == row.toString() && current.getLong("installation", 0) != 0L -> "Sent to watch"
+                receipt == "pending:$row" || receipt == row.toString() -> "Awaiting confirmation"
+                else -> "Not sent"
+            }
+            label(list, row.getString("title"), MaterialR.style.TextAppearance_Material3_TitleMedium)
+            label(list, "${format.format(java.util.Date(deadline * 1000))} · $delivery",
+                MaterialR.style.TextAppearance_Material3_BodyMedium)
+        }
+        if (list.childCount == 0) label(list, "No upcoming reminders", MaterialR.style.TextAppearance_Material3_BodyMedium)
     }
 
     override fun onStart() {
@@ -162,6 +195,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         if (!requestingExemption && !isChangingConfigurations) promptedThisVisit = false
+        receipts?.unregisterOnSharedPreferenceChangeListener(listener)
+        receipts = null
         status.unregisterOnSharedPreferenceChangeListener(listener)
         super.onStop()
     }
@@ -280,6 +315,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         renderedWithCalendarAccess = hasCalendarAccess()
+        upcomingList = null
+        receipts?.unregisterOnSharedPreferenceChangeListener(listener)
+        receipts = null
         syncStatus = null
         form.removeAllViews()
         when (page) {
@@ -290,8 +328,13 @@ class MainActivity : AppCompatActivity() {
                     form.addView(button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
                         SyncJob.request(this, resend = true)
                     })
+                    heading("Next 20 reminders")
+                    upcomingList = LinearLayout(this).also {
+                        it.orientation = LinearLayout.VERTICAL
+                        form.addView(it)
+                    }
+                    showUpcoming()
                 } else permissionButton()
-                label(form, "Upcoming reminders will appear here in a future release.", MaterialR.style.TextAppearance_Material3_BodyMedium)
                 return
             }
             Page.CALENDARS -> {
