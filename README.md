@@ -11,6 +11,12 @@ Calendar Alarm is a Pebble watchapp for persistent, vibrating calendar reminders
 3. Tap **Add**, then **Install**. If Android asks, allow Obtainium to install apps.
 4. Open **Calendar Alarm Companion for Pebble** and grant calendar access. Keep Calendar Alarm in Obtainium to receive updates.
 
+## Show upcoming events in Blockface
+
+After a normal companion sync, select **calendar_alarm/event** in the Pebble mobile app’s favorite plugin sources. Choose the first through fifth occurrence, then **reminder** or **start**, and assign that favorite to a Blockface complication. Allow the watchface calendar access when prompted. Times use local 24-hour HH:MM. **title** is available to faces that display text.
+
+Only events starting in the next 24 hours appear. Events are ordered by their next reminder. After the last reminder rings or is dismissed, its event keeps that reminder’s place until the event starts. The **start** field stays available and **reminder** becomes empty. Each completed sync replaces the agenda from the companion’s filtered calendar scan, including edits and cancellations. Between syncs, the plugin advances through the events already received.
+
 ## Install from a release
 
 Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/calendar-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Calendar Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.

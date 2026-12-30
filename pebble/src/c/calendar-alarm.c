@@ -298,7 +298,9 @@ static uint32_t integer(DictionaryIterator *d, uint32_t key) {
   return t && t->type == TUPLE_UINT && t->length == 4 ? t->value->uint32 : 0;
 }
 
-static void acknowledge_request(uint32_t request) {
+enum { AGENDA_BYTES = 1900 };
+
+static void acknowledge_request(uint32_t request, const Tuple *agenda) {
   if (!request) return;
   DictionaryIterator *reply;
   if (app_message_outbox_begin(&reply) == APP_MSG_OK) {
@@ -306,12 +308,15 @@ static void acknowledge_request(uint32_t request) {
     dict_write_uint32(reply, MESSAGE_KEY_CacheRevision, persist_read_int(CACHE_REVISION_KEY));
     dict_write_uint32(reply, MESSAGE_KEY_CacheCapacity, cache_capacity(rows, time(NULL)));
     if (installation) dict_write_uint32(reply, MESSAGE_KEY_Installation, installation);
+    dict_write_uint32(reply, MESSAGE_KEY_AgendaCapacity, AGENDA_BYTES);
+    if (agenda && agenda->type == TUPLE_BYTE_ARRAY && agenda->length <= AGENDA_BYTES)
+      dict_write_data(reply, MESSAGE_KEY_Agenda, agenda->value->data, agenda->length);
     app_message_outbox_send();
   }
 }
 
 static void acknowledge(DictionaryIterator *d) {
-  acknowledge_request(integer(d, MESSAGE_KEY_Request));
+  acknowledge_request(integer(d, MESSAGE_KEY_Request), integer(d, MESSAGE_KEY_Finish) ? dict_find(d, MESSAGE_KEY_Agenda) : NULL);
 }
 
 static void notify_worker(void) {
@@ -330,7 +335,7 @@ static void worker_message(uint16_t type, AppWorkerMessage *message) {
     reconcile(false);
   }
   if (type == CACHE_ACCEPTED && request && request == cache_request) {
-    acknowledge_request(request);
+    acknowledge_request(request, NULL);
     cache_request = 0;
   }
 }
@@ -488,7 +493,7 @@ int main(void) {
   tick_timer_service_subscribe(SECOND_UNIT, tick);
   app_worker_message_subscribe(worker_message);
   app_message_register_inbox_received(receive);
-  app_message_open(192, 64);
+  app_message_open(64 + AGENDA_BYTES, 80 + AGENDA_BYTES);
   if (reconcile(false)) {
     window_stack_push(window, true);
     app_event_loop();

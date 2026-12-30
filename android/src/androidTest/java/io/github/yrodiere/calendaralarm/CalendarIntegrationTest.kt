@@ -75,6 +75,12 @@ class CalendarIntegrationTest {
                     put(Events.DTEND, (distant + 600) * 1000)
                 }, null, null)
                 resolver.update(reminder, ContentValues().apply { put(Reminders.MINUTES, days * 1440) }, null, null)
+                // The only reminder has aged out of alarm catch-up, but the
+                // event starts in one hour and must survive another agenda sync.
+                assertTrue(reader.read(distant - 3600).isEmpty())
+                val retained = reader.agenda.values.single { it.title == account }
+                assertEquals(distant, retained.start)
+                assertEquals(listOf(start), retained.reminders)
                 assertEquals(listOf(account to start), schedule())
                 resolver.update(alert, ContentValues().apply { put(Events.STATUS, Events.STATUS_CANCELED) }, null, null)
                 assertTrue(schedule().isEmpty())

@@ -37,6 +37,9 @@ jobs:
           path: pebble/build/*.pbw
           if-no-files-found: error
 
+      - name: Test agenda snapshot and reminder ordering
+        run: node tests/agenda.cjs
+
       - name: Test watch scheduling
         run: |
           cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test

@@ -10,6 +10,7 @@ import android.os.PersistableBundle
 import android.provider.CalendarContract
 import android.util.Log
 import io.rebble.pebblekit2.PebbleKitProviderContract
+import io.rebble.pebblekit2.common.model.PebbleDictionaryItem
 import io.rebble.pebblekit2.common.model.WatchIdentifier
 import org.json.JSONArray
 import org.json.JSONObject
@@ -203,7 +204,11 @@ class SyncJob : JobService() {
                 known.edit().putString(key, row).store()
             }
             legacy.edit().clear().store()
-            link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
+            link.apply(buildMap {
+                put(WatchProtocol.FINISH, WatchLink.number(1))
+                if (link.supportsAgenda) put(WatchProtocol.AGENDA,
+                    PebbleDictionaryItem.Bytes(Agenda.encode(reader.agenda.values, now)))
+            })
             status("${admitted.size} upcoming reminders · watch confirmed")
         }
     }

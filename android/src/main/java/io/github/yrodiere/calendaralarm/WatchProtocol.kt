@@ -28,6 +28,8 @@ internal object WatchProtocol {
     const val EVENT_END = 15
     const val RING_NOW = 14
     const val OFFLINE_CACHE = 13
+    const val AGENDA = 22
+    const val AGENDA_CAPACITY = 23
     const val CURRENT_VERSION = 1L
     const val TITLE_BYTES = 63 // The 64-byte watch buffer includes the C string terminator.
 

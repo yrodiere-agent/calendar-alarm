@@ -24,11 +24,14 @@ internal class WatchLink(private val context: Context, private val targets: List
         private set
     private val candidate = ThreadLocalRandom.current().nextLong(1, 0x100000000L)
 
+    var supportsAgenda = false
+        private set
+
     var cacheCapacity = 24
         private set
 
     companion object {
-        private data class Reply(val watch: String, val capacity: Int?, val installation: Long?, val revision: Long?)
+        private data class Reply(val watch: String, val capacity: Int?, val installation: Long?, val revision: Long?, val agenda: Boolean)
         val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
         private const val PHONE = "coredevices.coreapp"
         private val transmissionTimeout = 12.seconds
@@ -39,8 +42,8 @@ internal class WatchLink(private val context: Context, private val targets: List
         private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
         private val pending = ConcurrentHashMap<Int, Channel<Reply>>()
 
-        fun applied(request: Int, watch: String, capacity: Int?, installation: Long?, revision: Long?) {
-            pending[request]?.trySend(Reply(watch, capacity, installation, revision))
+        fun applied(request: Int, watch: String, capacity: Int?, installation: Long?, revision: Long?, agenda: Boolean = false) {
+            pending[request]?.trySend(Reply(watch, capacity, installation, revision, agenda))
         }
 
         fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
@@ -85,6 +88,7 @@ internal class WatchLink(private val context: Context, private val targets: List
                     val reply = replies.receive()
                     if (!outstanding.remove(reply.watch)) continue
                     check(installation == null || installation == reply.installation) { "Watch installation changed during sync" }
+                    supportsAgenda = reply.agenda
                     installation = reply.installation
                     val inventory = WatchInventory(context, reply.watch)
                     inventory.identify(installation)
