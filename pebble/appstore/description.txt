@@ -4,7 +4,7 @@ Requires Android 15 or later and a Pebble Time 2, Pebble Round 2, or Pebble 2 Du
 
 Install the required Android companion on your phone:
 
-1. Install Obtainium from https://obtainium.imranr.dev/
+1. Open the Source link in this listing. Under “Install the Android companion with Obtainium”, tap “install Obtainium”.
 2. Open Obtainium and choose Add App.
 3. Paste this GitHub URL into the app source field:
 https://github.com/yrodiere/calendar-alarm

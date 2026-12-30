@@ -4,6 +4,13 @@ Persistent calendar alarms for Android 15 or later and Pebble Time 2, Pebble Rou
 
 Calendar Alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The phone triggers connected alarms at their deadlines. During an alarm it refreshes the watch’s cache so subsequent reminders can ring offline. The watch schedules its own snoozes. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
 
+## Install the Android companion with Obtainium
+
+1. On your Android phone, [install Obtainium](https://obtainium.imranr.dev/).
+2. In Obtainium, tap **Add App**. Paste `https://github.com/yrodiere/calendar-alarm` into the app source field.
+3. Tap **Add**, then **Install**. If Android asks, allow Obtainium to install apps.
+4. Open **Calendar Alarm Companion for Pebble** and grant calendar access. Keep Calendar Alarm in Obtainium to receive updates.
+
 ## Install from a release
 
 Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/calendar-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Calendar Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.
