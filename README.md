@@ -1,12 +1,25 @@
-# event-alarm
+# Calendar Alarm
 
-event-alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The phone triggers connected alarms at their deadlines. During an alarm it refreshes the watch’s cache so subsequent reminders can ring offline. The watch schedules its own snoozes. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
+Persistent calendar alarms for Android 15 or later and Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. iPhone and older Pebbles are unsupported. This is a hobby project with no support service. If you need a fix, contributions are welcome. Reviews may take time.
+
+Calendar Alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The phone triggers connected alarms at their deadlines. During an alarm it refreshes the watch’s cache so subsequent reminders can ring offline. The watch schedules its own snoozes. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
+
+## Install from a release
+
+Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/calendar-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Calendar Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.
+
+If you tested the earlier Event Alarm companion, remove it to prevent duplicate alerts. Install both Calendar Alarm packages, approve the new companion in the Pebble app, and reselect your calendars and settings. Android treats the renamed companion as a separate app.
+
+For APK updates, add `https://github.com/yrodiere/calendar-alarm` as a GitHub source in Obtainium and grant Obtainium permission to install apps. Install the matching PBW from each release through the Pebble app. Installing a newer APK over the previous version keeps calendar selections and settings.
+
+Maintainers can follow the [signed GitHub release instructions](android/README.md#configure-github-actions-for-releases) and the [Pebble Appstore submission steps](pebble/appstore/README.md).
 
 ## Development
 
-Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. The PBW also includes Pebble 2 Duo (`flint`) and Pebble Round 2 (`gabbro`). Event Alarm Companion for Pebble requires Android 15 or later.
+Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. The PBW also includes Pebble 2 Duo (`flint`) and Pebble Round 2 (`gabbro`). Calendar Alarm Companion for Pebble requires Android 15 or later.
 
 ```sh
+cd pebble
 pebble build
 pebble install --emulator emery --vnc
 ```
@@ -26,21 +39,23 @@ Press Back to leave the app. At the deadline the watch should open the alarm. Wh
 
 Key 13 marks an upcoming reminder as an offline fallback. At its cached deadline, a connected watch defers to the phone’s current calendar. A watch worker monitors disconnection and opens an offline alarm without disturbing another watchapp at connected cache deadlines. The cache acknowledgement requires the worker to respond. Key 14 authorizes a live ring for the original reminder identity, including when delivery crosses a second boundary.
 
-The numeric message keys are declared in [package.json](package.json). Version 1 accepts unsigned 32-bit integers. Each reminder has a nonzero occurrence ID shared by its reminders, a Unix timestamp in seconds, and a title of up to 63 UTF-8 bytes. The companion includes the event start for display and sends the all-day flag only for all-day events. With an event start present, an omitted flag means timed, including when updating a previously all-day event. Repeating an update with the same ID and timestamp updates its title. To cancel a pending reminder, send the same keys 0–2 with `--uint` and include `4=1`. To reschedule, cancel the old deadline and send the new one. To configure snooze, unanswered timeout and catch-up in seconds, send keys 0, 5, 6 and 7 together. Their defaults are 600, 30 and 43200.
+The numeric message keys are declared in [package.json](pebble/package.json). Version 1 accepts unsigned 32-bit integers. Each reminder has a nonzero occurrence ID shared by its reminders, a Unix timestamp in seconds, and a title of up to 63 UTF-8 bytes. Optional key 15 carries the occurrence end for catch-up. A watch acknowledgement reports its current offline capacity in key 16. The companion includes the event start for display and sends the all-day flag only for all-day events. With an event start present, an omitted flag means timed, including when updating a previously all-day event. Repeating an update with the same ID and timestamp updates its title. To cancel a pending reminder, send the same keys 0–2 with `--uint` and include `4=1`. To reschedule, cancel the old deadline and send the new one. To configure snooze, unanswered timeout and catch-up in seconds, send keys 0, 5, 6 and 7 together. Their defaults are 600, 30 and 43200.
 
-The prototype holds 24 records, including snoozes and handled reminder history. Handled records are reusable after seven days. The receiver currently logs a full store on the watch. The companion retries unconfirmed changes. Each watch acknowledgement covers one update.
+The watch has 24 shared reminder slots and eight additional slots reserved for live alarms. The watch packs handled deadlines separately, keeping the latest per occurrence. History entries can be reused after seven days. If the history pages fill, the watch retains the original handled rows. The receiver currently logs a full store on the watch. The companion retries unconfirmed changes. Each watch acknowledgement covers one update.
 
 ## Automated verification
 
-Run these commands from the repository root. The Android emulator test needs a disposable API 36 emulator visible to adb. It creates and removes a local calendar. The emery test needs Pebble SDK 4.44, a disposable emery emulator on the default watchface, Tesseract with English data, and Python with Pillow. It installs the built PBW and records screenshots under `/tmp/event-alarm-emery-test` or `$TEST_ARTIFACTS`.
+Run these commands from the repository root. The Android emulator test needs a disposable API 36 emulator visible to adb. It creates and removes a local calendar. The emery test needs Pebble SDK 4.44, a disposable emery emulator on the default watchface, Tesseract with English data, and Python with Pillow. It installs the built PBW and records screenshots under `/tmp/calendar-alarm-emery-test` or `$TEST_ARTIFACTS`.
 
 ```sh
 cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test
 cc -std=c99 -Wall -Werror -Itests/worker tests/worker/cache_test.c -o /tmp/cache-test && /tmp/cache-test
 gradle -p android assembleDebug testDebugUnitTest
 gradle -p android connectedDebugAndroidTest
-pebble build && uv run --with pillow python tests/emery.py
+(cd pebble && pebble build) && uv run --with pillow python tests/emery.py
 "$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py
+"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py
+uv run --with pillow python tests/colors.py
 ```
 
 The phone encoder and emery test share a wire-format fixture. The emulator test moves its timestamps to a live deadline, reads the alarm title from the screen, presses Down, and checks the watchface after dismissal and redelivery. GitHub Actions runs these checks on pull requests and pushes to main.

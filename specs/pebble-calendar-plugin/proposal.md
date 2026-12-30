@@ -1,6 +1,6 @@
 # Upstream Calendar plugin proposal
 
-Deferred work for Core Devices. Event-alarm can ship using its Android companion independently of these changes.
+Deferred work for Core Devices. Calendar Alarm can ship using its Android companion independently of these changes.
 
 ## Public reminder data
 
@@ -14,7 +14,7 @@ The shared calendar model already carries reminders and calendar, event and recu
 | Propagate reminder edits and deletions to active subscribers. | Low if existing observation covers reminder-only changes, moderate otherwise. Verify Android and iOS before proposing code. | Good for a focused fix supported by a failing test. |
 | Update a closed watchapp's wakeup schedule silently. | High. Delivery and watch scheduling span the platform. A background worker cannot receive AppMessage. | Low as a Calendar plugin change. Pursue separately if multiple apps need it. |
 
-For a future plugin-backed attendance filter (CORE-006), the feed would also need the calendar user’s response or a selectable response filter. Confirm whether upstream selection hides declined events before consumers can request them. Snooze, vibration, dismissal and supersession belong in event-alarm. [Pebble worker capabilities](https://developer.repebble.com/guides/events-and-services/background-worker/).
+For a future plugin-backed attendance filter (CORE-006), the feed would also need the calendar user’s response or a selectable response filter. Confirm whether upstream selection hides declined events before consumers can request them. Snooze, vibration, dismissal and supersession belong in calendar-alarm. [Pebble worker capabilities](https://developer.repebble.com/guides/events-and-services/background-worker/).
 
 ## Contribution approach
 

@@ -18,23 +18,21 @@ Include all calendars enabled in Pebble by default when its selection is availab
 
 ## CORE-003 Snooze and dismiss
 
-**MVP** — Dismiss is the only alarm action. An unanswered reminder continues to ring until dismissed or superseded by a later reminder for the same occurrence. If two different occurrences are due together, keep the second reminder available after the first is dismissed.
-
 Each alarm offers Snooze and Dismiss on the watch. Snooze stops the current alert and rings again after the configured interval, measured from the button press. The interval defaults to ten minutes and can be changed in app settings. Dismiss ends the current reminder. After dismissal or snooze (manual or automatic), immediately show the next already-due alarm if one is queued. Otherwise return directly to the watchface, even when future reminders are scheduled.
 
-An unanswered alarm automatically snoozes after a configurable timeout, 30 seconds by default. Its snooze interval starts when the timeout expires. When a later reminder for the same event occurrence triggers, dismiss any earlier ringing or snoozed reminders for that occurrence. Supersession also removes earlier queued reminders for that occurrence. Show one reminder at a time. Queue due reminders for other occurrences until the foreground reminder is snoozed (manually or automatically) or dismissed. Start each reminder’s unanswered timeout when it becomes visible. A snoozed reminder keeps its deadline across calendar edits, deletions and filter changes; a later reminder that triggers for the same occurrence still supersedes it.
+An unanswered alarm automatically snoozes after a configurable timeout, 30 seconds by default. Its snooze interval starts when the timeout expires. When a later reminder for the same event occurrence triggers, dismiss any earlier ringing or snoozed reminders for that occurrence. Supersession also removes earlier queued reminders for that occurrence. Show one reminder at a time. A queued calendar reminder may be removed by reconciliation if its occurrence has ended or is no longer eligible. Otherwise queue due reminders for other occurrences until the foreground reminder is snoozed (manually or automatically) or dismissed. Start each reminder’s unanswered timeout when it becomes visible. A snoozed reminder keeps its deadline across calendar edits, deletions and filter changes; a later reminder that triggers for the same occurrence still supersedes it.
 
 ## CORE-004 Schedule maintenance
 
 **MVP** — Sync on first grant of calendar access and on reconnection to the watch. Load upcoming reminders at startup and maintain the schedule while the watchapp is closed. While connected, apply additions, edits and cancellations in time for imminent reminders. Repeated syncs must neither duplicate a pending alarm nor replay a handled one. Catch-up for missed reminders can follow the MVP.
 
-Refresh upcoming reminders on startup and when relevant settings change. Keep the schedule current while the watchapp is closed without requiring continuous watchapp execution. On receiving updated calendar data, replace obsolete pending alarms and avoid scheduling the same reminder twice.
+Per scan, examine at most the next 200 ongoing or future visible, noncancelled occurrences with reminders on selected calendars, ordered by start time. Long advance reminders within that set qualify even when the occurrence starts months from now. Refresh upcoming reminders on startup and when relevant settings change. Keep the schedule current while the watchapp is closed without requiring continuous watchapp execution. On receiving updated calendar data, replace obsolete pending alarms and avoid scheduling the same reminder twice.
 
 On late discovery, reconciliation or watch startup, consider only the latest scheduled reminder at or before the current time for each eligible event occurrence. Skip catch-up if the occurrence has already ended, including at its exact end time. An occurrence already in progress is still eligible. Ring the missed reminder if its deadline falls within the configurable catch-up window (12 hours by default) and it has not already been handled. Never fall back to an older reminder when the latest has already been handled. A pending snooze has its own deadline; syncing must not replay its original alarm.
 
 While connected, propagate reminder additions, edits and cancellations promptly enough to handle edits made shortly before the reminder falls due. For example, with the watch connected and the phone locked, if Android exposes a 09:45 edit moving a reminder to 09:50, ring at 09:50 and suppress the old alarm. If the reminder is cancelled instead, suppress it.
 
-Routine sync must leave the current watch screen visible. Calendar changes, manual sync, phone startup and reconnection must not bring Event Alarm to the foreground. The sole sync-only exception is watch startup: if initializing the offline cache requires a visible session, it may open briefly and must close on completion or timeout. An alarm due during initialization takes priority.
+Routine sync leaves the current watch screen visible. The companion may briefly open Calendar Alarm to correct an edited or cancelled future reminder previously confirmed on this watch, or at watch startup to initialize its offline cache. Close a sync-only session on completion or timeout. An alarm due during the session takes priority. New reminders, unchanged receipts, settings changes alone, and ordinary reconnects do not justify opening a sync-only session.
 
 The Android companion communicates through PebbleKit 2 with package-scoped permission. Users must be able to synchronize reminders with legacy PebbleKit disabled.
 
@@ -60,7 +58,7 @@ When a filter or a relevant event property changes, reconcile the watch schedule
 
 Show the event name and the occurrence’s start time on the ringing screen. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
 
-When the same occurrence has additional upcoming reminders, show their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
+When the same occurrence has additional upcoming reminders, show up to two of their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
 
 ## CORE-008 Test reminder
 
@@ -68,38 +66,38 @@ The Android companion offers a Test reminder button that works without calendar 
 
 ## CORE-009 Android settings
 
-Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. Show the calendar sync status and Sync now action on Upcoming. Keep the synthetic Test reminder action and its result on Settings. In a follow-up, Upcoming must show at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Delivery labels refer to the current watch. After replacing the watch or reinstalling or resetting its app, show “Sent to watch” only for reminders confirmed on that installation. Display the list limit on the screen.
+Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. Show the calendar sync status and Sync now action on Upcoming. Keep the synthetic Test reminder action and its result on Settings. Upcoming shows at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Delivery labels refer to the current watch. After replacing the watch or reinstalling or resetting its app, show “Sent to watch” only for reminders confirmed on that installation. Display the list limit on the screen.
 
 Use Material Design controls in the Android companion. Display snooze, unanswered timeout and catch-up as readable durations. Users can choose hours, minutes and seconds, save their choice or cancel without changing the setting.
 
 ## CORE-010 Phone-triggered alarms and offline delivery
 
-At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Event Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder confirmed for offline delivery. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal. A connected alarm must still ring at its deadline when the watch cannot accept more upcoming reminders. Preserve active snoozes and give the soonest remaining reminders priority for offline delivery.
+At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Calendar Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder confirmed for offline delivery. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal. A connected alarm must still ring at its deadline when the watch cannot accept more upcoming reminders. Preserve active snoozes and give the soonest remaining reminders priority for offline delivery.
 
 ## CORE-011 Supported devices
 
-Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later models once their SDK target is available and verified. The Android companion requires Android 15 (API 35) or later. Its launcher label and screen title both read “Event Alarm Companion for Pebble”.
+Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later models once their SDK target is available and verified. The Android companion requires Android 15 (API 35) or later. Its launcher label and screen title both read “Calendar Alarm Companion for Pebble”.
 
 ## CORE-012 Companion battery exemption
 
 On foreground launch, request Android’s battery optimization exemption for the companion if it lacks it. Declining keeps the app usable. Settings shows the current exemption status independently of calendar permission and offers a retry button while the companion is not exempt.
 
-## CORE-013 Snooze and dismiss animations (deferred)
+## CORE-013 Snooze and dismiss animations
 
 Give manual Snooze and Dismiss distinct confirmation animations on the watch. Apply the action on the button press. Preserve the CORE-003 transition to the watchface or the next due alarm without requiring another input.
 
-## CORE-014 Alarm screen color (deferred)
+## CORE-014 Alarm screen color
 
-On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Whether users can override the colors remains open.
+On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Colors follow the event automatically with no manual override.
 
-## CORE-015 Alarm backlight (deferred)
+## CORE-015 Alarm backlight
 
-Provide backlight behavior that makes a ringing alarm readable in the dark. Decide when the light turns on, how long it stays on, and whether users can change that behavior.
+Configure alarm backlight duration in Android Settings from 0 to 60 seconds, default 5. Zero disables alarm-controlled lighting. Start the interval when each alarm becomes visible, including after snooze. Release the light when the interval or alarm ends.
 
-## CORE-016 Alarm vibration (deferred)
+## CORE-016 Alarm vibration
 
-Define the duration and intensity of vibration pulses while an alarm rings, within the controls available on each supported watch. Decide which characteristics users can adjust. Snoozing or dismissing the alarm must stop its vibration immediately.
+Let users select triple pulse (default), short pulse, double pulse, long pulse, short–long or long–short in Android Settings. Repeat the selected pattern every three seconds while ringing. Snoozing or dismissing the alarm must stop its vibration immediately.
 
-## CORE-017 App metadata and developer attribution (deferred)
+## CORE-017 App metadata and developer attribution
 
-Use the project’s approved app names and developer attribution in the Pebble and Android packages and their distribution listings. Verify the developer name shown by the official Pebble app after sideloading the PBW. Replace the current “MakeAwesomeHappen” attribution once the public developer name is chosen.
+Use the project’s approved app names and developer attribution in the Pebble and Android packages and their distribution listings. Verify the developer name shown by the official Pebble app after sideloading the PBW. Credit yrodiere. The public description must explain device compatibility and the hobby project’s support and contribution policy.

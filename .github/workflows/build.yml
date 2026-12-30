@@ -28,12 +28,13 @@ jobs:
 
       - name: Build project
         run: pebble build
+        working-directory: pebble
 
       - name: Upload compiled .pbw artifact
         uses: actions/upload-artifact@v4
         with:
           name: pebble-build
-          path: build/*.pbw
+          path: pebble/build/*.pbw
           if-no-files-found: error
 
       - name: Test watch scheduling
@@ -51,9 +52,19 @@ jobs:
           uv run --with pillow python tests/emery.py 2>&1 | tee "$TEST_ARTIFACTS/test.log"
         shell: bash
 
-      - name: Keep another watchapp foreground through a cancelled cache deadline
+      - name: Check routine sync and offline cancellation after a correction session
         timeout-minutes: 3
         run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py'
+
+      - name: Verify live delivery with a full offline cache
+        timeout-minutes: 2
+        run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py'
+
+      - name: Check alarm contrast on all supported displays
+        timeout-minutes: 5
+        env:
+          TEST_ARTIFACTS: /tmp/emery-results
+        run: uv run --with pillow python tests/colors.py
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -121,6 +132,6 @@ jobs:
           path: installers
       - uses: actions/upload-artifact@v4
         with:
-          name: event-alarm-installers
+          name: calendar-alarm-installers
           path: installers/
           if-no-files-found: error

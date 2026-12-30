@@ -7,13 +7,13 @@ import time
 
 from PIL import Image, ImageChops
 
-output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/event-alarm-emery-test"))
+output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/calendar-alarm-emery-test"))
 output.mkdir(parents=True, exist_ok=True)
 
 
 def pebble(command, *args):
     subprocess.run(["pebble", command, "--emulator", "emery", "--vnc", *args],
-                   check=True, timeout=120)
+                   cwd=Path(__file__).resolve().parents[1] / "pebble", check=True, timeout=120)
 
 
 def screenshot(name):
@@ -88,7 +88,42 @@ time.sleep(max(0, cached["2"] + 3 - time.time()))
 assert_watchface(face, "connected-cache")
 # The phone can still authorize this exact identity when the calendar confirms it.
 pebble("install")
-send(cached)
+send({**cached, "14": 1})
 time.sleep(1)
 expect_alarm("phone-triggered", "Orbit review")
 pebble("emu-button", "click", "down")
+# Retry the exact live signal as if its acknowledgement had been lost.
+pebble("install")
+send({**cached, "14": 1})
+pebble("send-app-message", "--uint", "0=1", "11=1")
+time.sleep(3)
+assert_watchface(face, "retried-live")
+
+# Late delivery at the occurrence end must remain silent, even with live authorization.
+pebble("install")
+ended = int(time.time())
+send({**fixture, "1": ended, "2": ended - 60, "15": ended, "14": 1})
+pebble("send-app-message", "--uint", "0=1", "11=1")
+time.sleep(3)
+assert_watchface(face, "ended")
+
+# A manual snooze exposes the next due reminder immediately. Dismissing that
+# reminder returns to the face, then the watch's own snooze wakes it again.
+pebble("install")
+pebble("send-app-message", "--uint", "0=1", "5=18", "6=30", "7=43200")
+now = int(time.time())
+send({"0": 1, "1": now, "2": now, "3": "First review", "14": 1})
+send({"0": 1, "1": now + 1, "2": now, "3": "Next review", "14": 1})
+pebble("emu-button", "click", "select")
+expect_alarm("selected", "First review")
+pebble("emu-button", "click", "back")
+expect_alarm("queued", "Next review")
+pebble("emu-button", "click", "down")
+time.sleep(2)
+assert_watchface(face, "queue-dismissed")
+time.sleep(13)
+expect_alarm("snoozed", "First review")
+pebble("emu-button", "click", "down")
+pebble("install")
+pebble("send-app-message", "--uint", "0=1", "5=600", "6=30", "7=43200", "9=101")
+pebble("send-app-message", "--uint", "0=1", "11=1")

@@ -6,7 +6,9 @@ from queue import Queue
 from uuid import UUID
 
 from libpebble2.communication import PebbleConnection
-from libpebble2.protocol.apps import AppRunState, AppRunStateRequest
+from libpebble2.protocol.apps import AppRunState, AppRunStateRequest, AppRunStateStart
+from libpebble2.communication.transports.qemu.protocol import QemuBluetoothConnection
+from pebble_tool.commands.emucontrol import send_data_to_qemu
 from libpebble2.services.appmessage import AppMessageService, CString, Uint32
 from pebble_tool.sdk.emulator import ManagedEmulatorTransport
 
@@ -14,7 +16,7 @@ alarm = UUID("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
 sentinel = UUID("8ae4426d-b56e-4dfe-99b0-b92899ab9330")
 fixture = Path(__file__).parent / "foreground-app"
 subprocess.run(["pebble", "build"], cwd=fixture, check=True)
-subprocess.run(["pebble", "install", "--emulator", "emery", "--vnc"], check=True)
+subprocess.run(["pebble", "install", "--emulator", "emery", "--vnc"], cwd=fixture.parents[1] / "pebble", check=True)
 watch = PebbleConnection(ManagedEmulatorTransport("emery", vnc_enabled=True))
 watch.connect()
 watch.run_async()
@@ -40,17 +42,36 @@ else:
 assert time.time() < deadline - 5, "Setup finished too late to test the deadline"
 states = []
 watch.register_endpoint(AppRunState, lambda packet: states.append((type(packet.data).__name__, packet.data.uuid)))
-# The phone drops the future deadline on cancellation. Its routine probe must never launch Event Alarm.
+# An ordinary probe against the closed watchapp leaves the sentinel alone.
 rejections = Queue()
 messages.register_handler("nack", lambda tx, app: rejections.put(tx) if app == alarm else None)
 probe = messages.send_message(alarm, {0: Uint32(1), 9: Uint32(124)})
-assert rejections.get(timeout=5) == probe, "Expected a closed-watchapp response to the cancellation sync probe"
-# Even an explicit cancellation packet for the stored identity cannot reach
-# the closed watchapp. The worker must leave this stale copy silent on its own.
-cancel = messages.send_message(alarm, {0: Uint32(1), 1: Uint32(deadline),
-                                      2: Uint32(deadline), 4: Uint32(1)})
-assert rejections.get(timeout=5) == cancel, "Expected the cancellation to remain pending"
-time.sleep(max(0, deadline + 3 - time.time()))
-assert foreground() == sentinel, states
-assert all(name == "AppRunStateStart" and app == sentinel for name, app in states), states
-print("Sentinel remained foreground across the cancelled deadline:", states)
+assert rejections.get(timeout=5) == probe
+assert foreground() == sentinel
+
+# The phone has a confirmed, now-cancelled future entry: launch only to correct it.
+watch.send_packet(AppRunState(data=AppRunStateStart(uuid=alarm)))
+for _ in range(20):
+    if foreground() == alarm:
+        break
+    time.sleep(.2)
+else:
+    raise AssertionError("Correction session did not open")
+messages.send_message(alarm, {0: Uint32(1), 1: Uint32(deadline), 2: Uint32(deadline),
+                              4: Uint32(1), 9: Uint32(125)})
+assert acks.get(timeout=5) == 125
+messages.send_message(alarm, {0: Uint32(1), 11: Uint32(1), 9: Uint32(126)})
+assert acks.get(timeout=5) == 126
+time.sleep(2)
+after = foreground()
+assert after != alarm
+assert time.time() < deadline, "Disconnected too late to test offline cancellation"
+states.clear()
+send_data_to_qemu(watch.transport, QemuBluetoothConnection(connected=False))
+try:
+    time.sleep(max(0, deadline + 3 - time.time()))
+    assert foreground() == after
+    assert all(uuid != alarm for _, uuid in states), states
+finally:
+    send_data_to_qemu(watch.transport, QemuBluetoothConnection(connected=True))
+print("Correction acknowledged and closed; cancelled deadline stayed silent offline.")

@@ -1,5 +1,5 @@
-/build/
-/.lock-waf_linux_build
+/pebble/build/
+/pebble/.lock-waf_linux_build
 /android/.gradle/
 /android/build/
 /android/local.properties

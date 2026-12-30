@@ -1,0 +1,83 @@
+package io.github.yrodiere.calendaralarm
+
+import android.app.Activity
+import android.app.Instrumentation.ActivityResult
+import android.content.IntentFilter
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.View
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CompanionActivityTest {
+    @Test fun syntheticReminderReportsDisconnectedWithoutCalendarAccess() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        org.junit.Assume.assumeTrue(context.packageManager.getLaunchIntentForPackage("coredevices.coreapp") == null)
+        val status = context.getSharedPreferences("status", 0)
+        status.edit().remove("testResult").commit()
+        val finished = java.util.concurrent.CountDownLatch(1)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "testResult") finished.countDown()
+        }
+        status.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            instrumentation.runOnMainSync { TestReminder.start(context) }
+            assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("Watch disconnected", status.getString("testResult", null))
+        } finally {
+            status.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    @Test fun launcherAndSettingsReflectBatteryExemption() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val power = context.getSystemService(PowerManager::class.java)
+        val originallyExempt = power.isIgnoringBatteryOptimizations(context.packageName)
+        fun setExempt(exempt: Boolean) {
+            val prefix = if (exempt) "+" else "-"
+            val output = instrumentation.uiAutomation.executeShellCommand("cmd deviceidle whitelist $prefix${context.packageName}")
+            ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+        }
+        val filter = IntentFilter(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply { addDataScheme("package") }
+        val monitor = instrumentation.addMonitor(filter, ActivityResult(Activity.RESULT_CANCELED, null), true)
+        fun visible(activity: MainActivity, text: String): List<View> {
+            val matches = arrayListOf<View>()
+            activity.window.decorView.findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT)
+            return matches.filter { it.isShown }
+        }
+        try {
+            setExempt(false)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val info = activity.packageManager.getActivityInfo(activity.componentName, 0)
+                    val label = info.loadLabel(activity.packageManager).toString()
+                    assertEquals("Calendar Alarm Companion for Pebble", label)
+                    assertTrue(visible(activity, label).isNotEmpty())
+                    assertEquals(1, monitor.hits)
+                    assertTrue(visible(activity, "Status: Not exempt").isNotEmpty())
+                    visible(activity, "Request exemption").single().performClick()
+                    assertEquals(2, monitor.hits)
+                }
+                scenario.recreate()
+                scenario.onActivity { assertEquals(2, monitor.hits) }
+            }
+            setExempt(true)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertTrue(visible(activity, "Status: Exempt").isNotEmpty())
+                    assertTrue(visible(activity, "Request exemption").isEmpty())
+                    assertEquals(2, monitor.hits)
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            setExempt(originallyExempt)
+        }
+    }
+}
