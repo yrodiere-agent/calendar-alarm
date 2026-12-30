@@ -1,5 +1,16 @@
 Get a vibrating alarm on your Pebble when an Android calendar reminder is due. Snooze it from your wrist or dismiss it with one button. When your phone disconnects, reminders already cached on the watch can still ring.
 
-Requires Android 15 or later and a Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. There is no iPhone companion. Install Calendar Alarm Companion for Pebble from https://github.com/yrodiere/calendar-alarm/releases and grant calendar access. For Android updates, add https://github.com/yrodiere/calendar-alarm as a GitHub source in Obtainium.
+Requires Android 15 or later and a Pebble Time 2, Pebble Round 2, or Pebble 2 Duo.
+
+Install the required Android companion on your phone:
+
+1. Open the Source link in this listing. Under “Install the Android companion with Obtainium”, tap “install Obtainium”.
+2. Open Obtainium and choose Add App.
+3. Paste this GitHub URL into the app source field:
+https://github.com/yrodiere/calendar-alarm
+4. Tap Add, then Install. If Android asks, allow Obtainium to install apps.
+5. Open Calendar Alarm Companion for Pebble and allow calendar access. Keep the app in Obtainium to receive updates.
+
+There is no iPhone companion.
 
 This is a hobby project with no support service. Contributions are welcome if you need a fix. Reviews may take time.
