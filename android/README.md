@@ -46,13 +46,30 @@ The official app can also show its own Timeline reminder for the same event. In 
 
 ## Configure GitHub Actions for releases
 
-1. In 1Password, create a vault named **Calendar Alarm Releases**. Add a **Password** item named **ANDROID_SIGNING** and generate a password.
-2. Create a 1Password service account with **read** access to that vault only. Copy its token. [Create a service account](https://developer.1password.com/docs/service-accounts/get-started/)
-3. On your computer, sign in to the GitHub CLI as a repository administrator. With a JDK installed, run `scripts/setup-release-signing` from the checkout. Enter the **signing password** at the first prompt and the **service-account token** at the GitHub prompt. The helper sets the public certificate fingerprint and the environment secret `OP_SERVICE_ACCOUNT_TOKEN`.
-4. Attach the printed **release.p12** file to the **ANDROID_SIGNING** item with the field name **release.p12**. The tagged workflow reads the attachment and password from that item. [Attach a file](https://support.1password.com/files/) · [1Password CLI file references](https://developer.1password.com/docs/cli/reference/commands/read)
+### Generate the Android signing key once
 
-To rotate the service-account token, replace `OP_SERVICE_ACCOUNT_TOKEN` in the GitHub **release** environment.
+In 1Password, create a vault named **Calendar Alarm Releases**. Add a **Password** item named **ANDROID_SIGNING** and generate a password in its built-in password field.
 
-After the release commit lands on main and its checks pass, push its version tag (for example, `v1.2.0`). GitHub Actions signs the APK and publishes both installers automatically. Future releases reuse the key. If setup is interrupted, rerun the command with the same password. To restore on another machine, put the backed-up file at `${XDG_DATA_HOME:-$HOME/.local/share}/calendar-alarm/release.p12` first.
+On your computer, open a terminal in a private directory outside the checkout. With a JDK installed, run the following command and paste the saved password at the keystore prompts. This generates a new random signing key and protects it with that password. Keep the resulting file for every update. If you already distribute Calendar Alarm, reuse its original signing key.
 
-If you already distributed a signed APK with the **Calendar Alarm** application ID, use its existing signing key for updates. The helper uses a PKCS12 keystore with alias `calendar-alarm` and a shared key/store password.
+```sh
+umask 077
+keytool -genkeypair -storetype PKCS12 -keystore release.p12 \
+  -alias calendar-alarm -keyalg RSA -keysize 3072 -validity 10000 \
+  -dname "CN=yrodiere"
+```
+
+Attach **release.p12** to the **ANDROID_SIGNING** item with the field name **release.p12**. Run the command below in the same directory, enter the same password, and copy the **SHA256** certificate fingerprint, including the colons. [Attach a file in 1Password](https://support.1password.com/files/)
+
+```sh
+keytool -list -v -keystore release.p12 -alias calendar-alarm
+```
+
+### Connect the release environment
+
+1. Create a 1Password service account with **read** access to **Calendar Alarm Releases** only. Copy its token. [Create a service account](https://developer.1password.com/docs/service-accounts/get-started/)
+2. In the GitHub repository, open **Settings → Environments** and create an environment named **release**. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **tag** rule for `v*`.
+3. Under **Environment secrets**, add `OP_SERVICE_ACCOUNT_TOKEN` with the service-account token.
+4. Under **Environment variables**, add `CALENDAR_ALARM_CERT_SHA256` with the fingerprint from `keytool`.
+
+After the release commit lands on main and its checks pass, push its version tag (for example, `v1.2.0`). GitHub Actions retrieves the keystore and password, signs the APK, checks the certificate fingerprint, and publishes the APK and PBW together.
