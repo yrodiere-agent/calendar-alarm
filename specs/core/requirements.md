@@ -94,7 +94,7 @@ On color-capable watches, match the ringing screen background to the Android eve
 
 ## CORE-015 Alarm backlight (deferred)
 
-Provide backlight behavior that makes a ringing alarm readable in the dark. Decide when the light turns on, how long it stays on, and whether users can change that behavior.
+Light the display when an alarm becomes visible, including after snooze. Use the watch’s normal interaction timeout. Whether to offer a longer or repeating backlight remains open.
 
 ## CORE-016 Alarm vibration (deferred)
 

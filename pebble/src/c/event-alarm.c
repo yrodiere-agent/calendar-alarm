@@ -168,6 +168,7 @@ static bool reconcile(bool alarm_finished) {
   if (ringing < 0 && due >= 0) {
     phone_session = false;
     ringing = due;
+    light_enable_interaction();
     fit_alarm_title(rows[due].title);
     expires = now + settings.timeout;
     next_buzz = now;
