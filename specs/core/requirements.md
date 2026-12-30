@@ -68,7 +68,7 @@ The Android companion offers a Test reminder button that works without calendar 
 
 ## CORE-009 Android settings
 
-Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. Show the calendar sync status and Sync now action on Upcoming. Keep the synthetic Test reminder action and its result on Settings. In a follow-up, Upcoming must show at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Delivery labels refer to the current watch. After replacing the watch or reinstalling or resetting its app, show “Sent to watch” only for reminders confirmed on that installation. Display the list limit on the screen.
+Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. Show the calendar sync status and Sync now action on Upcoming. Keep the synthetic Test reminder action and its result on Settings. Upcoming shows at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Delivery labels refer to the current watch. After replacing the watch or reinstalling or resetting its app, show “Sent to watch” only for reminders confirmed on that installation. Display the list limit on the screen.
 
 Use Material Design controls in the Android companion. Display snooze, unanswered timeout and catch-up as readable durations. Users can choose hours, minutes and seconds, save their choice or cancel without changing the setting.
 
@@ -92,13 +92,13 @@ Give manual Snooze and Dismiss distinct confirmation animations on the watch. Ap
 
 On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Whether users can override the colors remains open.
 
-## CORE-015 Alarm backlight (deferred)
+## CORE-015 Alarm backlight
 
 Light the display when an alarm becomes visible, including after snooze. Use the watch’s normal interaction timeout. Whether to offer a longer or repeating backlight remains open.
 
 ## CORE-016 Alarm vibration (deferred)
 
-Define the duration and intensity of vibration pulses while an alarm rings, within the controls available on each supported watch. Decide which characteristics users can adjust. Snoozing or dismissing the alarm must stop its vibration immediately.
+Use the firmware double pulse every three seconds while an alarm rings. The public watch API supports custom on/off durations. The pulse pattern and which timing controls to expose remain open for hardware review. Snoozing or dismissing the alarm must stop its vibration immediately.
 
 ## CORE-017 App metadata and developer attribution (deferred)
 

@@ -64,7 +64,7 @@ An offline watch only knows its last acknowledged schedule. An edit or cancellat
 
 ### Capacity and delivery confirmations for CORE-004, CORE-009 and CORE-010
 
-The current 24-record store shares space between future reminders, snoozes and handled history. Decouple admission of a live alarm from admission of future reminders. Preserve snoozes and the history needed to suppress replays. When offline coverage is limited, retain the earliest future deadlines first. If a previously confirmed reminder loses its place, invalidate its confirmation on the phone. Exercise a full store with no obsolete pending entry to cancel, deliver a due alarm, then verify the snoozes, duplicate suppression and Upcoming labels.
+The original 24-record store shared space between future reminders, snoozes and handled history. Decouple admission of a live alarm from admission of future reminders. Preserve snoozes and the history needed to suppress replays. When offline coverage is limited, retain the earliest future deadlines first. If a previously confirmed reminder loses its place, invalidate its confirmation on the phone. Exercise a full store with no obsolete pending entry to cancel, deliver a due alarm, then verify the snoozes, duplicate suppression and Upcoming labels.
 
 Scope offline confirmations to the paired watch and its watchapp installation. On replacement or loss of app state, discard stale confirmations and refill at the next permitted exchange. Verify both a different watch and a fresh installation on the same watch. Ordinary reconnects must preserve valid confirmations and keep the current watch screen visible.
 
