@@ -1,10 +1,13 @@
 #include <pebble.h>
 
 #include "reminder.h"
+#include "history.h"
 
 typedef struct { uint32_t snooze, timeout, catchup; } Settings;
 static Settings settings = {600, 30, 43200};
 static Reminder rows[ROWS];
+static Handled history[HISTORY_SIZE];
+enum { HISTORY_KEY = 200 };
 static Window *window;
 static TextLayer *heading, *body, *actions;
 static ActionBarLayer *action_bar;
@@ -29,6 +32,25 @@ static bool save(int i) {
     return false;
   }
   return true;
+}
+
+// Keep the full persisted row until the compact record is durable.
+static void archive_handled(int row) {
+  Reminder *r = &rows[row];
+  int slot = history_slot(history, r->occurrence, time(NULL));
+  if (slot < 0) return;
+  if (history[slot].occurrence != r->occurrence || history[slot].deadline < r->deadline) {
+    Handled previous = history[slot];
+    history[slot] = (Handled){r->occurrence, r->deadline};
+    int page = slot / HANDLED_PER_PAGE;
+    size_t bytes = HANDLED_PER_PAGE * sizeof(Handled);
+    if (persist_write_data(HISTORY_KEY + page, &history[page * HANDLED_PER_PAGE], bytes) != (int)bytes) {
+      history[slot] = previous;
+      return;
+    }
+  }
+  status_t result = persist_delete(FIRST_ROW + row);
+  if (result == S_TRUE || result == E_DOES_NOT_EXIST) r->state = EMPTY;
 }
 
 static void stop(void) {
@@ -129,7 +151,7 @@ static bool reconcile(bool alarm_finished) {
     Reminder *r = &rows[i];
     if (r->state == EMPTY || r->state == HANDLED) continue;
     if (pending(r) && r->end && now >= r->end) {
-      r->state = HANDLED;
+      r->state = EMPTY;
       save(i);
       continue;
     }
@@ -139,7 +161,8 @@ static bool reconcile(bool alarm_finished) {
     }
     if (r->state == OFFLINE_CACHE &&
         (connected || !offline_eligible(r, floor) || r->due > now)) continue;
-    bool obsolete = pending(r) && r->due < now && now - r->due > settings.catchup;
+    bool obsolete = already_handled(history, r->occurrence, r->deadline) ||
+                    (pending(r) && r->due < now && now - r->due > settings.catchup);
     for (int j = 0; j < ROWS; j++) {
       Reminder *other = &rows[j];
       if (other->state && other->occurrence == r->occurrence &&
@@ -147,7 +170,7 @@ static bool reconcile(bool alarm_finished) {
     }
     if (obsolete) {
       r->state = HANDLED;
-      save(i);
+      if (save(i)) archive_handled(i);
       if (ringing == i) stop();
       continue;
     }
@@ -278,6 +301,10 @@ static void receive(DictionaryIterator *d, void *ctx) {
   }
   uint32_t occ = integer(d, MESSAGE_KEY_Occurrence), deadline = integer(d, MESSAGE_KEY_Deadline);
   if (!occ || !deadline) { reconcile(false); acknowledge(d); return; }
+  if (!integer(d, MESSAGE_KEY_Cancel) && already_handled(history, occ, deadline)) {
+    acknowledge(d);
+    return;
+  }
   int slot = admission_slot(rows, occ, deadline, time(NULL), integer(d, MESSAGE_KEY_RingNow) != 0);
   if (slot < 0 && integer(d, MESSAGE_KEY_Cancel)) { acknowledge(d); return; }
   if (slot < 0) { APP_LOG(APP_LOG_LEVEL_ERROR, "Reminder storage full"); return; }
@@ -334,7 +361,7 @@ static void click(ClickRecognizerRef rec, void *ctx) {
   dismissed = button == BUTTON_ID_DOWN;
   if (dismissed) {
     rows[ringing].state = HANDLED;
-    save(ringing);
+    if (save(ringing)) archive_handled(ringing);
     stop();
   } else {
     snooze(time(NULL));
@@ -368,7 +395,12 @@ static void wake(WakeupId id, int32_t cookie) { armed = 0; reconcile(false); }
 
 int main(void) {
   installation = persist_read_int(INSTALLATION_KEY);
-  for (int i = 0; i < ROWS; i++) persist_read_data(FIRST_ROW+i, &rows[i], sizeof(Reminder));
+  for (int i = 0; i < HISTORY_PAGES; i++)
+    persist_read_data(HISTORY_KEY + i, &history[i * HANDLED_PER_PAGE], HANDLED_PER_PAGE * sizeof(Handled));
+  for (int i = 0; i < ROWS; i++) {
+    persist_read_data(FIRST_ROW + i, &rows[i], sizeof(Reminder));
+    if (rows[i].state == HANDLED) archive_handled(i);
+  }
   persist_read_data(SETTINGS, &settings, sizeof(settings));
   if (persist_exists(WAKE_ID)) wakeup_query(persist_read_int(WAKE_ID), &armed);
   window = window_create();

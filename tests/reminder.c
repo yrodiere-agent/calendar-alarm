@@ -1,5 +1,6 @@
 #include <assert.h>
 #include "../pebble/src/c/reminder.h"
+#include "../pebble/src/c/history.h"
 
 int main(void) {
   Reminder rows[ROWS] = {0};
@@ -43,4 +44,12 @@ int main(void) {
   assert(cache_capacity(rows, now) == 0);
   rows[0] = (Reminder){.state = OFFLINE_CACHE, .deadline = deadline};
   assert(cache_capacity(rows, now) == 1);
+  Handled history[HISTORY_SIZE] = {{42, deadline}};
+  assert(already_handled(history, 42, deadline));
+  assert(already_handled(history, 42, deadline - 1));
+  assert(!already_handled(history, 42, deadline + 1));
+  assert(!already_handled(history, 43, deadline));
+  assert(history_slot(history, 42, now) == 0);
+  assert(history_slot(history, 43, now) == 1);
+  assert(history_slot(history, 43, deadline + 604801) == 0);
 }
