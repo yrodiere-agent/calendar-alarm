@@ -117,12 +117,13 @@ class SyncJob : JobService() {
         val byDeadline = desired.entries.sortedBy { it.key.substringAfter(':').toLong() }
         val (elapsed, upcoming) = byDeadline.partition { it.key.substringAfter(':').toLong() <= now }
         val known = getSharedPreferences("watch", 0)
-        val due = elapsed.filterNot { delivered.contains(it.key) }
+
         fun canLaunch(key: String) = DeliveryOrder.canLaunch(
-            cached = known.contains(key) && known.getString(key, "") != "ring-pending",
+            cached = known.getString(key, "")?.startsWith("{") == true,
             live = key.substringAfter(':').toLong() == firing,
             attempted = delivered.contains("attempt:$key")
         )
+        val due = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
         DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val settings = getSharedPreferences("settings", 0)
         val snooze = AlarmInterval.SNOOZE.secondsIn(settings).toLong()
@@ -138,9 +139,9 @@ class SyncJob : JobService() {
         }
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this).use { link ->
-            val allowLaunch = due.any { canLaunch(it.key) }
+            val allowLaunch = due.isNotEmpty()
             for ((key, _) in due) {
-                if (known.contains(key) && canLaunch(key))
+                if (known.contains(key))
                     delivered.edit().putBoolean("attempt:$key", true).store()
             }
             if (!link.open(allowLaunch = allowLaunch)) {
