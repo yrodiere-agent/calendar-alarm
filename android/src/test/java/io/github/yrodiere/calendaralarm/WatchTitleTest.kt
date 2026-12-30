@@ -1,4 +1,4 @@
-package io.github.yrodiere.eventalarm
+package io.github.yrodiere.calendaralarm
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

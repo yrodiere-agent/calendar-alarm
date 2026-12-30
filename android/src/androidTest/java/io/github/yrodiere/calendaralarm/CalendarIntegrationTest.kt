@@ -1,4 +1,4 @@
-package io.github.yrodiere.eventalarm
+package io.github.yrodiere.calendaralarm
 
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.WRITE_CALENDAR

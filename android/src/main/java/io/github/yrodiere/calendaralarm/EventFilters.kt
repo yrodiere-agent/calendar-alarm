@@ -1,4 +1,4 @@
-package io.github.yrodiere.eventalarm
+package io.github.yrodiere.calendaralarm
 
 internal interface FilterChoice { val key: String }
 

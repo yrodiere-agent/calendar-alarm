@@ -17,7 +17,7 @@
       "flint",
       "gabbro"
     ],
-    "companionApp": {"android": {"apps": [{"package": "io.github.yrodiere.eventalarm"}]}},
+    "companionApp": {"android": {"apps": [{"package": "io.github.yrodiere.calendaralarm"}]}},
     "watchapp": {
       "watchface": false
     },

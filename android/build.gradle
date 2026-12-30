@@ -5,10 +5,10 @@ plugins {
 }
 
 android {
-    namespace 'io.github.yrodiere.eventalarm'
+    namespace 'io.github.yrodiere.calendaralarm'
     compileSdk 37
     defaultConfig {
-        applicationId 'io.github.yrodiere.eventalarm'
+        applicationId 'io.github.yrodiere.calendaralarm'
         minSdk 35
         targetSdk 37
         versionCode 3

@@ -1,4 +1,4 @@
-package io.github.yrodiere.eventalarm
+package io.github.yrodiere.calendaralarm
 
 import android.content.Context
 import io.rebble.pebblekit2.client.DefaultPebbleAndroidAppPicker

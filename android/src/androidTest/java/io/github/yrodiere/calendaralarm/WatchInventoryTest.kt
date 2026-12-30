@@ -1,4 +1,4 @@
-package io.github.yrodiere.eventalarm
+package io.github.yrodiere.calendaralarm
 
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals

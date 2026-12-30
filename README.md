@@ -8,6 +8,8 @@ Calendar Alarm is a Pebble watchapp for persistent, vibrating calendar reminders
 
 Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/calendar-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Calendar Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.
 
+If you tested the earlier Event Alarm companion, remove it to prevent duplicate alerts. Install both Calendar Alarm packages, approve the new companion in the Pebble app, and reselect your calendars and settings. Android treats the renamed companion as a separate app.
+
 For APK updates, add `https://github.com/yrodiere/calendar-alarm` as a GitHub source in Obtainium and grant Obtainium permission to install apps. Install the matching PBW from each release through the Pebble app. Installing a newer APK over the previous version keeps calendar selections and settings.
 
 ## Development

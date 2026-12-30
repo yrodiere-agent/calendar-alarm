@@ -1,4 +1,4 @@
-package io.github.yrodiere.eventalarm
+package io.github.yrodiere.calendaralarm
 
 internal object DeliveryOrder {
     fun canLaunch(cached: Boolean, live: Boolean, attempted: Boolean) =

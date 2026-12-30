@@ -1,6 +1,6 @@
 # Upstream Calendar plugin proposal
 
-Deferred work for Core Devices. Event-alarm can ship using its Android companion independently of these changes.
+Deferred work for Core Devices. Calendar Alarm can ship using its Android companion independently of these changes.
 
 ## Public reminder data
 
