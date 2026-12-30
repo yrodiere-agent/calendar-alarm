@@ -339,10 +339,54 @@ class MainActivity : AppCompatActivity() {
     private fun calendars() {
         heading("Visible calendars")
         supportingText(form, R.string.calendar_summary)
-        val columns = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME)
+        val columns = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.ACCOUNT_TYPE)
+        val groups = linkedMapOf<Pair<String, String>, MutableList<Pair<String, String>>>()
         contentResolver.query(Calendars.CONTENT_URI, columns, "${Calendars.VISIBLE}=1", null,
-            Calendars.CALENDAR_DISPLAY_NAME)?.use { c ->
-            while (c.moveToNext()) check("calendar", c.text(Calendars._ID), "${c.text(Calendars.CALENDAR_DISPLAY_NAME)} · ${c.text(Calendars.ACCOUNT_NAME)}")
+            "${Calendars.ACCOUNT_NAME}, ${Calendars.ACCOUNT_TYPE}, ${Calendars.CALENDAR_DISPLAY_NAME}")?.use { c ->
+            while (c.moveToNext()) {
+                val account = c.text(Calendars.ACCOUNT_NAME) to c.text(Calendars.ACCOUNT_TYPE)
+                groups.getOrPut(account) { mutableListOf() }.add(c.text(Calendars._ID) to c.text(Calendars.CALENDAR_DISPLAY_NAME))
+            }
+        }
+        for ((account, calendars) in groups) {
+            val parent = MaterialCheckBox(this)
+            parent.text = if (groups.keys.count { it.first == account.first } > 1)
+                "${account.first} · ${account.second}" else account.first
+            form.addView(parent)
+            val children = calendars.map { (id, name) ->
+                MaterialCheckBox(this).apply {
+                    text = name
+                    setPaddingRelative(dp(24), paddingTop, paddingEnd, paddingBottom)
+                    isChecked = settings.getBoolean("calendar.$id", true)
+                    form.addView(this)
+                }
+            }
+            fun updateAccount() {
+                parent.checkedState = when (children.count { it.isChecked }) {
+                    0 -> MaterialCheckBox.STATE_UNCHECKED
+                    children.size -> MaterialCheckBox.STATE_CHECKED
+                    else -> MaterialCheckBox.STATE_INDETERMINATE
+                }
+            }
+            updateAccount()
+            children.forEachIndexed { index, child ->
+                child.setOnClickListener {
+                    settings.edit().putBoolean("calendar.${calendars[index].first}", child.isChecked).apply()
+                    updateAccount()
+                    SyncJob.request(this)
+                }
+            }
+            parent.setOnClickListener {
+                val select = children.any { !it.isChecked }
+                val edit = settings.edit()
+                children.forEachIndexed { index, child ->
+                    child.isChecked = select
+                    edit.putBoolean("calendar.${calendars[index].first}", select)
+                }
+                edit.apply()
+                updateAccount()
+                SyncJob.request(this)
+            }
         }
     }
 
