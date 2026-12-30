@@ -14,6 +14,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CompanionActivityTest {
+    @Test fun syntheticReminderReportsDisconnectedWithoutCalendarAccess() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        org.junit.Assume.assumeTrue(context.packageManager.getLaunchIntentForPackage("coredevices.coreapp") == null)
+        val status = context.getSharedPreferences("status", 0)
+        status.edit().remove("testResult").commit()
+        val finished = java.util.concurrent.CountDownLatch(1)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "testResult") finished.countDown()
+        }
+        status.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            instrumentation.runOnMainSync { TestReminder.start(context) }
+            assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("Watch disconnected", status.getString("testResult", null))
+        } finally {
+            status.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
     @Test fun launcherAndSettingsReflectBatteryExemption() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

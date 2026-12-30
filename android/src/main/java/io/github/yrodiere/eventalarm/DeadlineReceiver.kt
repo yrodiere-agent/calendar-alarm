@@ -18,9 +18,9 @@ open class DeadlineReceiver : BroadcastReceiver() {
     companion object {
         const val DEADLINE = "deadlineSeconds"
 
-        fun schedule(context: Context, deadline: Long?, test: Boolean = false) {
+        fun schedule(context: Context, deadline: Long?) {
             val alarms = context.getSystemService(AlarmManager::class.java)
-            val operation = PendingIntent.getBroadcast(context, if (test) 1 else 0, Intent(context, DeadlineReceiver::class.java).putExtra(DEADLINE, deadline ?: 0L),
+            val operation = PendingIntent.getBroadcast(context, 0, Intent(context, DeadlineReceiver::class.java).putExtra(DEADLINE, deadline ?: 0L),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             if (deadline == null) {
                 alarms.cancel(operation)

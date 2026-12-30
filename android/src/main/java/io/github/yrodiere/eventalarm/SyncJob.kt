@@ -53,12 +53,7 @@ class SyncJob : JobService() {
                 c.scheduler.enqueue(job(c, DUE).setOverrideDeadline(0).build(), signal)
         }
 
-        fun testReminder(c: Context) {
-            val status = c.getSharedPreferences("status", 0)
-            val deadline = Instant.now().plusSeconds(5).epochSecond
-            status.edit().putLong("testDeadline", deadline).putString("testResult", "Test reminder set for five seconds from now").apply()
-            DeadlineReceiver.schedule(c, deadline, test = true)
-        }
+
     }
 
     private val running = mutableMapOf<JobParameters, Future<*>>()
@@ -86,8 +81,6 @@ class SyncJob : JobService() {
             } catch (failure: Exception) {
                 retry = true
                 status(failure.message)
-                if (getSharedPreferences("status", 0).contains("testDeadline"))
-                    status("Test reminder waiting for watch confirmation", "testResult")
                 Log.w("EventAlarm", "Sync pending", failure)
             }
             Handler(Looper.getMainLooper()).post {
@@ -115,13 +108,6 @@ class SyncJob : JobService() {
         val now = Instant.now().epochSecond
         val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
             CalendarReader(this).read(now, firing).toMutableMap() else mutableMapOf()
-        val progress = getSharedPreferences("status", 0)
-        val testDue = progress.getLong("testDeadline", 0)
-        val testKey = "4294967295:$testDue"
-        if (testDue in 1..now) {
-            desired[testKey] = JSONObject().put("id", 0xffffffffL).put("due", testDue)
-                .put("start", testDue).put("title", "Test reminder").put("allDay", false).toString()
-        }
         val delivered = getSharedPreferences("delivered", 0)
         // Keep ring history even if filters change or a zero catch-up window stops
         // returning the row between the exact alarm and a second provider signal.
@@ -176,8 +162,6 @@ class SyncJob : JobService() {
                     if (!known.contains(key)) known.edit().putString(key, "ring-pending").store()
                     link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.RING_NOW to WatchLink.number(1)))
                     known.edit().putString(key, row).store()
-                    if (key == testKey && progress.getLong("testDeadline", 0) == testDue)
-                        progress.edit().remove("testDeadline").putString("testResult", "Watch confirmed the test reminder").store()
                     delivered.edit().putBoolean(key, true).store()
                 })
             for ((key, row) in upcoming) {

@@ -300,7 +300,7 @@ class MainActivity : AppCompatActivity() {
             }
             Page.SETTINGS -> Unit
         }
-        form.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { SyncJob.testReminder(this) },
+        form.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { TestReminder.start(applicationContext) },
             LinearLayout.LayoutParams(-2, -2))
         testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
         testResult.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

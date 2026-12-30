@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.atomic.AtomicInteger
 
-internal class WatchLink(context: Context) : AutoCloseable {
+internal class WatchLink(context: Context, private val targets: List<WatchIdentifier>? = null) : AutoCloseable {
     private val sender = DefaultPebbleSender(context)
     private val picker = DefaultPebbleAndroidAppPicker.getInstance(context).apply { enableAutoSelect = false }
 
@@ -50,7 +50,7 @@ internal class WatchLink(context: Context) : AutoCloseable {
         }
     }
 
-    private suspend fun exchange(fields: Map<Int, PebbleDictionaryItem>): Boolean {
+    suspend fun exchange(fields: Map<Int, PebbleDictionaryItem>): Boolean {
         val request = sequence.updateAndGet { if (it == Int.MAX_VALUE) 1 else it + 1 }
         val packet = fields.mapKeys { it.key.toUInt() } + mapOf(
             WatchProtocol.VERSION.toUInt() to number(WatchProtocol.CURRENT_VERSION),
@@ -59,7 +59,7 @@ internal class WatchLink(context: Context) : AutoCloseable {
         val replies = Channel<String>(Channel.UNLIMITED)
         pending[request] = replies
         try {
-            val results = withTimeout(transmissionTimeout) { sender.sendDataToPebble(APP, packet) }
+            val results = withTimeout(transmissionTimeout) { sender.sendDataToPebble(APP, packet, targets) }
             check(!results.isNullOrEmpty()) { "Waiting for the paired Pebble" }
             val outstanding = mutableSetOf<String>()
             for ((watch, result) in results) {
@@ -81,15 +81,17 @@ internal class WatchLink(context: Context) : AutoCloseable {
     }
 
     // SyncJob serializes calls on its interruptible background executor.
-    fun open(allowLaunch: Boolean): Boolean = runBlocking {
+    fun open(allowLaunch: Boolean): Boolean = runBlocking { openSession(allowLaunch) }
+
+    suspend fun openSession(allowLaunch: Boolean): Boolean {
         check(PHONE in picker.getAllEligibleApps()) { "Install the Pebble mobile app" }
         withTimeout(selectionTimeout) { picker.selectApp(PHONE) }
-        if (exchange(emptyMap())) return@runBlocking true
-        if (!allowLaunch) return@runBlocking false
-        withTimeout(transmissionTimeout) { sender.startAppOnTheWatch(APP) }
+        if (exchange(emptyMap())) return true
+        if (!allowLaunch) return false
+        withTimeout(transmissionTimeout) { sender.startAppOnTheWatch(APP, targets) }
         repeat(LAUNCH_ATTEMPTS) {
             delay(launchPollInterval)
-            if (exchange(emptyMap())) return@runBlocking true
+            if (exchange(emptyMap())) return true
         }
         error("Waiting for Event Alarm to open on the watch")
     }
