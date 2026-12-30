@@ -154,6 +154,7 @@ class SyncJob : JobService() {
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this, listOf(WatchIdentifier(watchId))).use { link ->
             val launchable = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
+            state.edit().remove("verifiedWatch").apply()
             if (!link.open(allowLaunch = launchable.isNotEmpty())) {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return

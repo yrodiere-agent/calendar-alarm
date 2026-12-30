@@ -94,3 +94,5 @@ For CORE-004 and CORE-009, observe PebbleKit’s connected-watch provider with t
 For CORE-003 and CORE-010, archive a handled occurrence’s latest deadline before releasing its reminder row. Four 256-byte pages can hold 128 occurrence identifiers and deadlines. Older deadlines for that occurrence cannot supersede the archived deadline. If the archive fills or a persistent write fails, retain the full row. This keeps repeated dismissals from consuming the live reserve while preserving replay protection.
 
 Retry an unacknowledged live delivery with the original firing deadline and occurrence identity. Re-read eligibility on every attempt. The watch suppresses duplicates when a reply was lost. Routine reconciliation still cannot launch a previously cached reminder solely because its deadline has passed.
+
+PebbleKit does not expose a closed watchapp’s installation identity. Keep its saved receipts but display them as awaiting confirmation after its session closes. A new handshake restores the labels for an unchanged installation or clears the old receipts after a reinstall.

@@ -18,6 +18,14 @@ class WatchListener : BasePebbleListenerService() {
         }
     }
 
+    override fun onAppClosed(watchappUUID: UUID, watch: WatchIdentifier) {
+        if (watchappUUID == WatchLink.APP) {
+            val status = getSharedPreferences("status", 0)
+            if (status.getString("verifiedWatch", null) == watch.value)
+                status.edit().remove("verifiedWatch").apply()
+        }
+    }
+
     override suspend fun onMessageReceived(
         watchappUUID: UUID, data: PebbleDictionary, watch: WatchIdentifier
     ): ReceiveResult {
