@@ -1,6 +1,12 @@
 # Publish Calendar Alarm to the Pebble Appstore
 
-Use the same PBW that GitHub released alongside the signed Android companion. Obtainium reads the APK from that GitHub release. The Appstore submission is a separate step under the maintainer’s Pebble account.
+Use the same PBW that GitHub released alongside the signed Android companion. Obtainium reads the APK from that GitHub release. After a successful tagged release, the **Publish to Pebble Appstore** workflow downloads that run’s PBW and calls `pebble publish --non-interactive --is-published`. It reads the version from the bundle and uses the committed listing text and screenshots. Those screenshots replace the listing’s screenshot set on updates.
+
+### One-time setup
+
+Sign in to the [Developer Dashboard](https://developer.repebble.com/dashboard) with the account that owns Calendar Alarm. Under **Settings → Publish from GitHub Actions**, register **yrodiere/calendar-alarm**, workflow file **pebble-appstore.yml** (under `.github/workflows/`), and branch **main**. The store workflow runs on the default branch after the tagged build. Its job obtains a short-lived GitHub OIDC token. The Android signing vault is separate. If the store job fails, fix the configuration and rerun that job from GitHub Actions. [Pebble CLI trusted-publisher setup](https://github.com/coredevices/pebble-tool/pull/92)
+
+### Manual submission
 
 1. Download **calendar-alarm.pbw** from the [GitHub release](https://github.com/yrodiere/calendar-alarm/releases).
 2. Sign in to the [Pebble Developer Dashboard](https://developer.repebble.com/dashboard). For the first release choose **New**, upload the PBW, and use the listing below. Set the developer profile name to **yrodiere**. For later versions, open the existing listing and choose **New Release**. The PBW must keep its UUID and have a new watch version.
@@ -15,10 +21,4 @@ Use the same PBW that GitHub released alongside the signed Android companion. Ob
 
 **Website and source** https://github.com/yrodiere/calendar-alarm
 
-**Description**
-
-Get a vibrating alarm on your Pebble when an Android calendar reminder is due. Snooze it from your wrist or dismiss it with one button. When your phone disconnects, reminders already cached on the watch can still ring.
-
-Requires Android 15 or later and a Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. There is no iPhone companion. Install Calendar Alarm Companion for Pebble from https://github.com/yrodiere/calendar-alarm/releases and grant calendar access. For Android updates, add https://github.com/yrodiere/calendar-alarm as a GitHub source in Obtainium.
-
-This is a hobby project with no support service. Contributions are welcome if you need a fix. Reviews may take time.
+**Description** [Listing text](description.txt)
