@@ -4,7 +4,7 @@
 #define main worker_main
 #define time fake_time
 static time_t fake_time(time_t *);
-#include "../../worker_src/c/cache.c"
+#include "../../pebble/worker_src/c/cache.c"
 #undef main
 #undef time
 

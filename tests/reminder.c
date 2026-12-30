@@ -1,5 +1,5 @@
 #include <assert.h>
-#include "../src/c/reminder.h"
+#include "../pebble/src/c/reminder.h"
 
 int main(void) {
   Reminder rows[ROWS] = {0};

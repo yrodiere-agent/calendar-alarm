@@ -14,7 +14,7 @@ alarm = UUID("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
 sentinel = UUID("8ae4426d-b56e-4dfe-99b0-b92899ab9330")
 fixture = Path(__file__).parent / "foreground-app"
 subprocess.run(["pebble", "build"], cwd=fixture, check=True)
-subprocess.run(["pebble", "install", "--emulator", "emery", "--vnc"], check=True)
+subprocess.run(["pebble", "install", "--emulator", "emery", "--vnc"], cwd=fixture.parents[1] / "pebble", check=True)
 watch = PebbleConnection(ManagedEmulatorTransport("emery", vnc_enabled=True))
 watch.connect()
 watch.run_async()

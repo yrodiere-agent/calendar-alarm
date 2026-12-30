@@ -28,12 +28,13 @@ jobs:
 
       - name: Build project
         run: pebble build
+        working-directory: pebble
 
       - name: Upload compiled .pbw artifact
         uses: actions/upload-artifact@v4
         with:
           name: pebble-build
-          path: build/*.pbw
+          path: pebble/build/*.pbw
           if-no-files-found: error
 
       - name: Test watch scheduling

@@ -13,7 +13,7 @@ output.mkdir(parents=True, exist_ok=True)
 
 def pebble(command, *args):
     subprocess.run(["pebble", command, "--emulator", "emery", "--vnc", *args],
-                   check=True, timeout=120)
+                   cwd=Path(__file__).resolve().parents[1] / "pebble", check=True, timeout=120)
 
 
 def screenshot(name):

@@ -11,12 +11,12 @@ The companion requires Android 15 (API 35) or later and targets Android 17 (API 
 From the repository root with Pebble SDK 4.44, Android SDK 37, Build Tools 36.0.0 and Gradle 9.9.2:
 
 ```sh
-pebble build
+(cd pebble && pebble build)
 gradle -p android assembleDebug
 adb install -r android/build/outputs/apk/debug/event-alarm-companion-debug.apk
 ```
 
-The watch bundle is `build/event-alarm.pbw`. The debug APK is for development. Keep the same signing key when testing upgrades.
+The watch bundle is `pebble/build/pebble.pbw`. The debug APK is for development. Keep the same signing key when testing upgrades.
 
 ## Verify the calendar path
 
@@ -33,7 +33,7 @@ adb reverse tcp:12345 tcp:12345
 adb shell am broadcast -a coredevices.coreapp.ADD_QEMU_WATCH \
   -n coredevices.coreapp/coredevices.coreapp.debug.QemuSetupReceiver \
   --es host 127.0.0.1 --ei port 12345
-adb push build/event-alarm.pbw /sdcard/Download/
+adb push pebble/build/pebble.pbw /sdcard/Download/
 ```
 
 Open the PBW from Downloads in the Android Files app. Complete the Pebble app’s onboarding. During installation, allow the PebbleKit 2 permission for the named Event Alarm companion. For a regression check, disable Legacy PebbleKit under Settings → Phone → Apps before testing. Check that the companion reports watch confirmation.
