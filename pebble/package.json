@@ -24,7 +24,7 @@
       "sources": [{
         "category": "calendar_alarm", "items": ["event"],
         "callerPermissions": ["Calendar"],
-        "properties": {"title": ["longText"], "start": ["shortText", "timestamp"], "reminder": ["shortText", "timestamp"]},
+        "properties": {"title": ["longText"], "name": ["shortText"], "start": ["shortText", "timestamp"], "reminder": ["shortText", "timestamp"]},
         "supportsMultiple": true, "suggestedRefreshIntervalSec": 60
       }]
     },

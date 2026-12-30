@@ -27,10 +27,19 @@ Pebble.registerSourceHandler((request, respond) => {
         eligible.push({ event, next, rank });
     }
     eligible.sort((a, b) => a.rank - b.rank || a.event.id - b.event.id);
-    const instances = eligible.slice(0, Math.min(5, request.limit || 5)).map(({ event, next }) => {
-        const properties = { title: { longText: { text: event.title } }, start: timeProperty(event.start) };
-        if (next) properties.reminder = timeProperty(next);
-        return { instanceId: String(event.id), properties };
-    });
-    respond.data({ validUntilMs: refresh * 1000, instances });
+    // Favorites offers one ordinal per returned instance, including unoccupied positions.
+    const count = Math.min(5, request.limit == null ? 5 : request.limit);
+    const instances = [];
+    for (let index = 0; index < count; index++) {
+        const properties = {};
+        if (index < eligible.length) {
+            const { event, next } = eligible[index];
+            properties.name = { shortText: { text: event.title } };
+            properties.title = { longText: { text: event.title } };
+            properties.start = timeProperty(event.start);
+            if (next) properties.reminder = timeProperty(next);
+        }
+        instances.push({ instanceId: String(index), properties });
+    }
+    respond.data({ validUntilMs: Math.round(refresh * 1000), instances });
 });
