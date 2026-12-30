@@ -37,4 +37,5 @@ jobs:
             --name "Calendar Alarm" --category notifications \
             --source "https://github.com/yrodiere/calendar-alarm" \
             --description "$(cat appstore/description.txt)" \
+            --icon-small appstore/pebble-80.png --icon-large appstore/pebble-144.png \
             --screenshots appstore/*_alarm.png --replace-screenshots
