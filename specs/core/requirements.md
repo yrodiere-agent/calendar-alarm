@@ -84,7 +84,7 @@ Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later 
 
 On foreground launch, request Android’s battery optimization exemption for the companion if it lacks it. Declining keeps the app usable. Settings shows the current exemption status independently of calendar permission and offers a retry button while the companion is not exempt.
 
-## CORE-013 Snooze and dismiss animations (deferred)
+## CORE-013 Snooze and dismiss animations
 
 Give manual Snooze and Dismiss distinct confirmation animations on the watch. Apply the action on the button press. Preserve the CORE-003 transition to the watchface or the next due alarm without requiring another input.
 

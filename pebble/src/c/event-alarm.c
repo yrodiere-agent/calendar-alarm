@@ -14,6 +14,8 @@ static bool phone_session;
 static uint32_t close_after;
 enum { INSTALLATION_KEY = 14 };
 static uint32_t installation;
+static AppTimer *confirmation;
+static bool dismissed;
 static int ringing = -1;
 static uint32_t expires, next_buzz;
 static time_t armed;
@@ -162,12 +164,18 @@ static bool reconcile(bool alarm_finished) {
     }
   }
   bool session_expired = phone_session && now >= close_after;
-  if ((alarm_finished || session_expired) && ringing < 0 && target == armed) {
+  if ((alarm_finished || session_expired) && !confirmation && ringing < 0 && target == armed) {
     if (window_stack_contains_window(window)) window_stack_pop(false);
     return false;
   }
   alarm_colors();
-  layer_set_hidden(action_bar_layer_get_layer(action_bar), ringing < 0);
+  layer_set_hidden(action_bar_layer_get_layer(action_bar), ringing < 0 && !confirmation);
+  if (confirmation && ringing < 0) {
+    text_layer_set_text(heading, "");
+    text_layer_set_text(body, dismissed ? "Dismissed" : "Snoozed");
+    text_layer_set_text(actions, "");
+    return true;
+  }
   if (phone_session && ringing < 0) {
     text_layer_set_text(heading, "Event Alarm");
     text_layer_set_text(body, "Syncing reminders…");
@@ -284,19 +292,29 @@ static void receive(DictionaryIterator *d, void *ctx) {
   if (r->state != OFFLINE_CACHE && (armed || !wakeup_expected)) acknowledge(d);
 }
 
+static void end_confirmation(void *unused) {
+  confirmation = NULL;
+  action_bar_layer_clear_icon(action_bar, BUTTON_ID_SELECT);
+  reconcile(true);
+}
+
 static void click(ClickRecognizerRef rec, void *ctx) {
   ButtonId button = click_recognizer_get_button_id(rec);
   if (ringing < 0) {
     if (button == BUTTON_ID_BACK) window_stack_pop(true);
     return;
   }
-  if (button == BUTTON_ID_DOWN) {
+  dismissed = button == BUTTON_ID_DOWN;
+  if (dismissed) {
     rows[ringing].state = HANDLED;
     save(ringing);
     stop();
   } else {
     snooze(time(NULL));
   }
+  if (confirmation) app_timer_cancel(confirmation);
+  action_bar_layer_set_icon_animated(action_bar, BUTTON_ID_SELECT, dismissed ? dismiss_icon : snooze_icon, true);
+  confirmation = app_timer_register(240, end_confirmation, NULL);
   reconcile(true);
 }
 
@@ -336,6 +354,8 @@ int main(void) {
   dismiss_icon = gbitmap_create_with_resource(RESOURCE_ID_ICON_DISMISS);
   action_bar_layer_set_icon(action_bar, BUTTON_ID_UP, snooze_icon);
   action_bar_layer_set_icon(action_bar, BUTTON_ID_DOWN, dismiss_icon);
+  action_bar_layer_set_icon_press_animation(action_bar, BUTTON_ID_UP, ActionBarLayerIconPressAnimationMoveUp);
+  action_bar_layer_set_icon_press_animation(action_bar, BUTTON_ID_DOWN, ActionBarLayerIconPressAnimationMoveDown);
   action_bar_layer_set_click_config_provider(action_bar, configure);
   action_bar_layer_add_to_window(action_bar, window);
   phone_session = launch_reason() == APP_LAUNCH_PHONE;
@@ -350,6 +370,7 @@ int main(void) {
     app_event_loop();
   }
   tick_timer_service_unsubscribe();
+  if (confirmation) app_timer_cancel(confirmation);
   action_bar_layer_destroy(action_bar);
   gbitmap_destroy(snooze_icon);
   gbitmap_destroy(dismiss_icon);
