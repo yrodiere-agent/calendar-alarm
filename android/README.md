@@ -45,3 +45,5 @@ The companion currently synchronizes deadlines in the next 24 hours plus the con
 ## Package a release
 
 Use the development tool versions above. Set `EVENT_ALARM_KEYSTORE` and `EVENT_ALARM_KEY_ALIAS` for the maintained release signing key. Supply `EVENT_ALARM_STORE_PASSWORD` and `EVENT_ALARM_KEY_PASSWORD` through the local secret environment. From the repository root, run `scripts/package-release /path/to/new-output-directory`. It builds the PBW, signs the release APK, verifies its signature and prints the signing certificate fingerprint. Check the fingerprint against the prior release. Attach both resulting files to the same GitHub release tag after paired-device acceptance.
+
+The official app can also show its own Timeline reminder for the same event. In paired-emulator testing the firmware popup covered the Event Alarm screen. To keep calendar pins and use Event Alarm for alerts, leave **Settings → Phone → Calendar → Enable Calendar** on and turn off **Calendar Reminders** in the official app.
