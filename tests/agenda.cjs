@@ -42,26 +42,40 @@ function read(limit) {
     source({category: "calendar_alarm", item: "event", limit}, {data: value => { result = value; }});
     return result;
 }
-const ids = result => Array.from(result.instances, i => i.instanceId);
+function titles(result) {
+    return Array.from(result.instances, ({ instanceId, properties }, index) => {
+        assert.equal(instanceId, String(index));
+        if (!properties.title) {
+            assert.deepEqual(Object.keys(properties), []);
+            return null;
+        }
+        assert.equal(properties.name.shortText.text, properties.title.longText.text);
+        return properties.title.longText.text;
+    });
+}
+const empty = [null, null, null, null, null];
+assert.deepEqual(titles(read()), empty);
+assert.deepEqual(titles(read(2)), [null, null]);
+assert.deepEqual(titles(read(0)), []);
 sync([[1, 110, 700], [2, 130, 800], [3, 140, 740], [4, 150, 760],
     [5, 150, 760], [6, 170, 770], [7, 101, 86510]], [[0, 200]]);
-assert.deepEqual(ids(read()), ["1", "2", "3", "4", "5"]);
+assert.deepEqual(titles(read()), ["Réunion 1", "Réunion 2", "Réunion 3", "Réunion 4", "Réunion 5"]);
 assert.equal(read().instances[0].properties.title.longText.text, "Réunion 1");
 assert.equal(read().validUntilMs, 110000);
 context.now = 110; // event 7 enters the 24h window with its final reminder already elapsed
-assert.deepEqual(ids(read()), ["7", "2", "3", "4", "5"]);
+assert.deepEqual(titles(read()), ["Réunion 7", "Réunion 2", "Réunion 3", "Réunion 4", "Réunion 5"]);
 assert.equal(read(1).instances[0].properties.reminder, undefined);
 context.now = 200;
 assert.equal(read().instances[0].properties.start.timestamp.value, 86510);
 context.now = 800;
-assert.deepEqual(ids(read()), ["7"]);
+assert.deepEqual(titles(read()), ["Réunion 7", null, null, null, null]);
 context.now = 86510;
-assert.deepEqual(ids(read()), []);
+assert.deepEqual(titles(read()), empty);
 context.now = 100;
 sync([[1, 90, 101]]);
-assert.deepEqual(ids(read()), ["1"]);
+assert.deepEqual(titles(read()), ["Réunion 1", null, null, null, null]);
 assert.equal(read().instances[0].properties.reminder, undefined);
 context.now = 101;
-assert.deepEqual(ids(read()), []);
+assert.deepEqual(titles(read()), empty);
 sync([]);
-assert.deepEqual(ids(read()), []);
+assert.deepEqual(titles(read()), empty);
