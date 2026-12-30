@@ -23,11 +23,10 @@ class DeliveryOrderTest {
         assertTrue("25" in slots)
     }
 
-    @Test fun cachedOfflineDismissalCannotLaunchOnReconnectOrRetry() {
-        assertTrue(DeliveryOrder.canLaunch(cached = true, live = true, attempted = false))
-        assertFalse(DeliveryOrder.canLaunch(cached = true, live = false, attempted = false))
-        assertFalse(DeliveryOrder.canLaunch(cached = true, live = true, attempted = true))
-        assertTrue(DeliveryOrder.canLaunch(cached = false, live = false, attempted = false))
+    @Test fun cachedDeadlineCanRetryItsExactSignalButCannotLaunchFromRoutineSync() {
+        assertTrue(DeliveryOrder.canLaunch(cached = true, live = true))
+        assertFalse(DeliveryOrder.canLaunch(cached = true, live = false))
+        assertTrue(DeliveryOrder.canLaunch(cached = false, live = false))
     }
 
     @Test fun timelySignalSurvivesDispatchLatencyButStillRevalidatesTheDeadline() {

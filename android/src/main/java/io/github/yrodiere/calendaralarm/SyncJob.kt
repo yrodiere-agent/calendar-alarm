@@ -76,7 +76,7 @@ class SyncJob : JobService() {
                 if (params.jobId == DUE) {
                     var signal = params.dequeueWork()
                     while (signal != null) {
-                        val firing = if (signal.deliveryCount == 1) signal.intent.getLongExtra(DeadlineReceiver.DEADLINE, 0) else 0
+                        val firing = signal.intent.getLongExtra(DeadlineReceiver.DEADLINE, 0)
                         synchronize(false, firing)
                         params.completeWork(signal)
                         signal = params.dequeueWork()
@@ -144,8 +144,7 @@ class SyncJob : JobService() {
 
         fun canLaunch(key: String) = DeliveryOrder.canLaunch(
             cached = (known.getString(key, null) ?: legacy.getString(key, null))?.startsWith("{") == true,
-            live = key.substringAfter(':').toLong() == firing,
-            attempted = delivered.contains("attempt:$key")
+            live = key.substringAfter(':').toLong() == firing
         )
         val settings = getSharedPreferences("settings", 0)
         val config = alarmConfiguration(settings)
@@ -178,8 +177,6 @@ class SyncJob : JobService() {
                 },
                 cancel = ::cancel,
                 ring = { (key, row) ->
-                    if (known.getString(key, "")?.startsWith("{") == true)
-                        delivered.edit().putBoolean("attempt:$key", true).store()
                     if (!known.contains(key)) known.edit().putString(key, "ring-pending").store()
                     link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.RING_NOW to WatchLink.number(1)))
                     known.edit().putString(key, row).store()

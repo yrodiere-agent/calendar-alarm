@@ -1,8 +1,8 @@
 package io.github.yrodiere.calendaralarm
 
 internal object DeliveryOrder {
-    fun canLaunch(cached: Boolean, live: Boolean, attempted: Boolean) =
-        !cached || (live && !attempted)
+    fun canLaunch(cached: Boolean, live: Boolean) =
+        !cached || live
 
     fun <T> send(settingsChanged: Boolean, obsolete: Collection<String>, due: Collection<T>,
                  configure: () -> Unit, cancel: (String) -> Unit, ring: (T) -> Unit) {
