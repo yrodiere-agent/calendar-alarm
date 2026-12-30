@@ -35,6 +35,8 @@ internal object TestReminder {
                         delay(5000)
                         WatchLink(context, listOf(watch)).use { link ->
                             link.openSession(true)
+                            val config = alarmConfiguration(context.getSharedPreferences("settings", 0))
+                            check(link.exchange(config.mapValues { WatchLink.number(it.value.toLong()) }))
                             val row = JSONObject().put("id", 0xffffffffL).put("due", due)
                                 .put("start", due).put("title", "Test reminder").put("allDay", false)
                             check(link.exchange(WatchLink.reminder(row, false) +

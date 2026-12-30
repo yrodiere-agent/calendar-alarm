@@ -3,8 +3,8 @@
 #include "reminder.h"
 #include "history.h"
 
-typedef struct { uint32_t snooze, timeout, catchup; } Settings;
-static Settings settings = {600, 30, 43200};
+typedef struct { uint32_t snooze, timeout, catchup, backlight; } Settings;
+static Settings settings = {600, 30, 43200, 5};
 static Reminder rows[ROWS];
 static Handled history[HISTORY_SIZE];
 enum { HISTORY_KEY = 200 };
@@ -53,7 +53,17 @@ static void archive_handled(int row) {
   if (result == S_TRUE || result == E_DOES_NOT_EXIST) r->state = EMPTY;
 }
 
+static uint32_t light_until;
+
+static void release_light(void) {
+  if (light_until) {
+    light_enable(false);
+    light_until = 0;
+  }
+}
+
 static void stop(void) {
+  release_light();
   ringing = -1;
   vibes_cancel();
 }
@@ -191,11 +201,15 @@ static bool reconcile(bool alarm_finished) {
   if (ringing < 0 && due >= 0) {
     phone_session = false;
     ringing = due;
-    light_enable_interaction();
+    if (settings.backlight) {
+      light_enable(true);
+      light_until = now + settings.backlight;
+    }
     fit_alarm_title(rows[due].title);
     expires = now + settings.timeout;
     next_buzz = now;
   }
+  if (light_until && now >= light_until) release_light();
   if (ringing >= 0 && now >= next_buzz) {
     vibes_double_pulse();
     next_buzz = now + 3;
@@ -292,7 +306,9 @@ static void receive(DictionaryIterator *d, void *ctx) {
   if (dict_find(d, MESSAGE_KEY_SnoozeSeconds)) {
     Settings updated = {integer(d, MESSAGE_KEY_SnoozeSeconds),
                         integer(d, MESSAGE_KEY_TimeoutSeconds),
-                        integer(d, MESSAGE_KEY_CatchupSeconds)};
+                        integer(d, MESSAGE_KEY_CatchupSeconds), settings.backlight};
+    if (dict_find(d, MESSAGE_KEY_BacklightSeconds)) updated.backlight = integer(d, MESSAGE_KEY_BacklightSeconds);
+    if (updated.backlight > 60) return;
     if (!updated.snooze || updated.snooze > 86400 || !updated.timeout ||
         updated.timeout > 86400 || updated.catchup > 604800 ||
         !dict_find(d, MESSAGE_KEY_CatchupSeconds)) return;
@@ -428,6 +444,7 @@ int main(void) {
     window_stack_push(window, true);
     app_event_loop();
   }
+  release_light();
   tick_timer_service_unsubscribe();
   if (confirmation) app_timer_cancel(confirmation);
   action_bar_layer_destroy(action_bar);

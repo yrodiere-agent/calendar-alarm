@@ -148,10 +148,8 @@ class SyncJob : JobService() {
             attempted = delivered.contains("attempt:$key")
         )
         val settings = getSharedPreferences("settings", 0)
-        val snooze = AlarmInterval.SNOOZE.secondsIn(settings).toLong()
-        val timeout = AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings).toLong()
-        val catchup = AlarmInterval.CATCHUP.secondsIn(settings).toLong()
-        val intervals = "$snooze:$timeout:$catchup"
+        val config = alarmConfiguration(settings)
+        val intervals = config.values.joinToString(":")
         val cache = upcoming.takeWhile { it.key.substringAfter(':').toLong() <= now + Duration.ofDays(1).seconds }.take(OFFLINE_LIMIT)
         val retained = (elapsed + cache).map { it.key }.toSet()
         status("${desired.size} calendar reminders · connecting to watch")
@@ -175,7 +173,7 @@ class SyncJob : JobService() {
             }
             DeliveryOrder.send(resend || link.installation == null || intervals != previousConfig, obsolete, due,
                 configure = {
-                    link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
+                    link.apply(config.mapValues { WatchLink.number(it.value.toLong()) })
                     known.edit().putString("config", intervals).store()
                 },
                 cancel = ::cancel,

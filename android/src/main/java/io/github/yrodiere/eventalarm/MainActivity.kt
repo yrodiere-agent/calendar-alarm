@@ -359,6 +359,7 @@ class MainActivity : AppCompatActivity() {
         timing("Snooze", AlarmInterval.SNOOZE, R.string.snooze_summary)
         timing("Auto-snooze timeout", AlarmInterval.AUTO_SNOOZE_TIMEOUT, R.string.timeout_summary)
         timing("Catch-up window", AlarmInterval.CATCHUP, R.string.catchup_summary)
+        timing("Backlight", AlarmInterval.BACKLIGHT, R.string.backlight_summary)
         group("Attendance", "response", R.string.attendance_summary, Attendance.entries)
         group("Event duration", "duration", R.string.duration_summary, EventLength.entries)
         group("Availability", "availability", R.string.availability_summary, Availability.entries)

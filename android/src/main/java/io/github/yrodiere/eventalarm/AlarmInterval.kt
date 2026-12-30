@@ -8,7 +8,15 @@ internal enum class AlarmInterval(
 ) {
     SNOOZE("snooze", Duration.ofMinutes(10), Duration.ofSeconds(1), Duration.ofDays(1)),
     AUTO_SNOOZE_TIMEOUT("timeout", Duration.ofSeconds(30), Duration.ofSeconds(1), Duration.ofDays(1)),
-    CATCHUP("catchup", Duration.ofHours(12), Duration.ZERO, Duration.ofDays(7));
+    CATCHUP("catchup", Duration.ofHours(12), Duration.ZERO, Duration.ofDays(7)),
+    BACKLIGHT("backlight", Duration.ofSeconds(5), Duration.ZERO, Duration.ofMinutes(1));
 
     fun secondsIn(settings: SharedPreferences) = settings.getInt(key, default.seconds.toInt())
 }
+
+internal fun alarmConfiguration(settings: SharedPreferences) = mapOf(
+    WatchProtocol.SNOOZE_SECONDS to AlarmInterval.SNOOZE.secondsIn(settings),
+    WatchProtocol.TIMEOUT_SECONDS to AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings),
+    WatchProtocol.CATCHUP_SECONDS to AlarmInterval.CATCHUP.secondsIn(settings),
+    WatchProtocol.BACKLIGHT_SECONDS to AlarmInterval.BACKLIGHT.secondsIn(settings)
+)

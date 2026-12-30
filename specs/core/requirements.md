@@ -94,7 +94,7 @@ On color-capable watches, match the ringing screen background to the Android eve
 
 ## CORE-015 Alarm backlight
 
-Light the display when an alarm becomes visible, including after snooze. Use the watch’s normal interaction timeout. Whether to offer a longer or repeating backlight remains open.
+Configure alarm backlight duration in Android Settings from 0 to 60 seconds, default 5. Zero disables alarm-controlled lighting. Start the interval when each alarm becomes visible, including after snooze. Release the light when the interval or alarm ends.
 
 ## CORE-016 Alarm vibration (deferred)
 

@@ -3,6 +3,7 @@
     <string name="snooze_summary">How long the watch waits before ringing again after a snooze.</string>
     <string name="timeout_summary">How long an alarm rings before the watch snoozes it automatically.</string>
     <string name="catchup_summary">How far back the watch checks for missed reminders when it starts or syncs.</string>
+    <string name="backlight_summary">Light the watch for up to 60 seconds when an alarm appears. Choose zero to leave the light off.</string>
     <string name="calendar_summary">Choose which calendars send reminders to your watch.</string>
     <string name="attendance_summary">Choose which invitation responses to include. Personal events count as “No known invitation response”.</string>
     <string name="duration_summary">Include reminders for timed events, all-day events, or both.</string>

@@ -20,6 +20,7 @@ internal object WatchProtocol {
     const val FINISH = 11
     const val ALL_DAY = 12
     const val COLOR = 18
+    const val BACKLIGHT_SECONDS = 19
     const val INSTALLATION = 17
     const val CACHE_CAPACITY = 16
     const val EVENT_END = 15
