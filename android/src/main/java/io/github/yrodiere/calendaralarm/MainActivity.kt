@@ -186,6 +186,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // A close notification may have been missed while the companion was stopped.
+        if (status.contains("verifiedWatch")) {
+            status.edit().remove("verifiedWatch").apply()
+            if (hasCalendarAccess()) SyncJob.request(this)
+        }
         status.registerOnSharedPreferenceChangeListener(listener)
         showStatus()
     }
