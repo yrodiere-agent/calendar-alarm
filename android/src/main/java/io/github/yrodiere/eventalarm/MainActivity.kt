@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var form: LinearLayout
     private val settings by lazy { getSharedPreferences("settings", 0) }
     private val status by lazy { getSharedPreferences("status", 0) }
-    private lateinit var message: TextView
+    private var syncStatus: TextView? = null
     private lateinit var testResult: TextView
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> showStatus() }
 
@@ -134,11 +134,11 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     private fun showStatus() {
+        syncStatus?.text = status.getString("message", "Reading calendar…")
         if (page != Page.SETTINGS) return
         val result = status.getString("testResult", "").orEmpty()
         testResult.text = result
         testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
-        message.text = status.getString("message", "Reading calendar…")
     }
 
     override fun onStart() {
@@ -266,9 +266,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
+        syncStatus = null
         form.removeAllViews()
         when (page) {
             Page.UPCOMING -> {
+                if (hasCalendarAccess()) {
+                    syncStatus = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
+                    showStatus()
+                    form.addView(button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
+                        SyncJob.request(this, resend = true)
+                    })
+                } else permissionButton()
                 label(form, "Upcoming reminders will appear here in a future release.", MaterialR.style.TextAppearance_Material3_BodyMedium)
                 return
             }
@@ -278,10 +286,8 @@ class MainActivity : AppCompatActivity() {
             }
             Page.SETTINGS -> Unit
         }
-        message = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
-        val buttons = LinearLayout(this).apply { setPadding(0, dp(8), 0, 0) }
-        form.addView(buttons)
-        buttons.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { SyncJob.testReminder(this) })
+        form.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { SyncJob.testReminder(this) },
+            LinearLayout.LayoutParams(-2, -2))
         testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
         testResult.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         showStatus()
@@ -292,12 +298,9 @@ class MainActivity : AppCompatActivity() {
         form.addView(exemptionButton)
         updateBatteryStatus()
         if (!hasCalendarAccess()) {
-            message.visibility = View.GONE
             permissionButton()
             return
         }
-        val sync = button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) { SyncJob.request(this, resend = true) }
-        buttons.addView(sync, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         heading("Alarm timing")
         timing("Snooze", AlarmInterval.SNOOZE, R.string.snooze_summary)
         timing("Auto-snooze timeout", AlarmInterval.AUTO_SNOOZE_TIMEOUT, R.string.timeout_summary)
