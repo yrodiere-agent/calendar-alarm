@@ -81,6 +81,13 @@ jobs:
         with:
           gradle-version: '9.9.2'
       - run: gradle -p android assembleDebug testDebugUnitTest
+      - name: Upload companion APK
+        if: matrix.api == '35'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-companion-debug
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -98,3 +105,22 @@ jobs:
           path: |
             android/build/outputs/androidTest-results
             android/build/reports
+
+  installers:
+    name: Package phone testing download
+    needs: [build, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pebble-build
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-companion-debug
+          path: installers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: event-alarm-installers
+          path: installers/
+          if-no-files-found: error
