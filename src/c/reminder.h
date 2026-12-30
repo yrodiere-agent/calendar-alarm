@@ -4,7 +4,8 @@
 
 // One persistent record per (occurrence, original reminder deadline).
 enum { EMPTY, PENDING, SNOOZED, HANDLED, QUEUED, QUEUED_SNOOZE, OFFLINE_CACHE };
-enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11 };
+enum { WORKER_READY = 1, CACHE_CHANGED, CACHE_ACCEPTED };
+enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11, CONNECTED_THROUGH = 12 };
 typedef struct {
   uint32_t occurrence, deadline, due, state;
   char title[64];
@@ -29,8 +30,16 @@ static inline bool pending(const Reminder *r) {
   return r->state == PENDING || r->state == OFFLINE_CACHE;
 }
 
-static inline bool waiting_for_phone(const Reminder *r, uint32_t now, bool connected) {
-  return r->state == OFFLINE_CACHE && r->due <= now && connected;
+// The worker records the last connected interval before offline fallback begins.
+static inline bool offline_eligible(const Reminder *r, uint32_t connected_through) {
+  return r->state == OFFLINE_CACHE && r->deadline > connected_through;
+}
+
+static inline void authorize_ring(Reminder *r, uint32_t now) {
+  if (pending(r)) {
+    r->state = QUEUED;
+    r->due = now;
+  }
 }
 
 static inline bool cancel_pending(Reminder *r, bool ringing) {

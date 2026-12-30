@@ -24,7 +24,7 @@ pebble send-app-message --emulator emery --vnc --uint 0=1 1=42 2=$deadline --str
 
 Press Back to leave the app. At the deadline the watch should open the alarm. While ringing, Up or Back snoozes, Down dismisses, and Select has no effect. An unanswered alarm snoozes after 30 seconds. After snooze or dismissal, the next already-due alarm appears immediately. Otherwise the watch returns directly to the watchface.
 
-Key 13 marks an upcoming reminder as an offline fallback. At its cached deadline, a connected watch defers to the phone’s current calendar. An offline watch uses its cached copy.
+Key 13 marks an upcoming reminder as an offline fallback. At its cached deadline, a connected watch defers to the phone’s current calendar. A watch worker monitors disconnection and opens an offline alarm without disturbing another watchapp at connected cache deadlines. The cache acknowledgement requires the worker to respond. Key 14 authorizes a live ring for the original reminder identity, including when delivery crosses a second boundary.
 
 The numeric message keys are declared in [package.json](package.json). Version 1 accepts unsigned 32-bit integers. Each reminder has a nonzero occurrence ID shared by its reminders, a Unix timestamp in seconds, and a title of up to 63 UTF-8 bytes. The companion includes the event start for display and sends the all-day flag only for all-day events. With an event start present, an omitted flag means timed, including when updating a previously all-day event. Repeating an update with the same ID and timestamp updates its title. To cancel a pending reminder, send the same keys 0–2 with `--uint` and include `4=1`. To reschedule, cancel the old deadline and send the new one. To configure snooze, unanswered timeout and catch-up in seconds, send keys 0, 5, 6 and 7 together. Their defaults are 600, 30 and 43200.
 
@@ -36,9 +36,11 @@ Run these commands from the repository root. The Android emulator test needs a d
 
 ```sh
 cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test
+cc -std=c99 -Wall -Werror -Itests/worker tests/worker/cache_test.c -o /tmp/cache-test && /tmp/cache-test
 gradle -p android assembleDebug testDebugUnitTest
 gradle -p android connectedDebugAndroidTest
 pebble build && uv run --with pillow python tests/emery.py
+"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py
 ```
 
 The phone encoder and emery test share a wire-format fixture. The emulator test moves its timestamps to a live deadline, reads the alarm title from the screen, presses Down, and checks the watchface after dismissal and redelivery. GitHub Actions runs these checks on pull requests and pushes to main.

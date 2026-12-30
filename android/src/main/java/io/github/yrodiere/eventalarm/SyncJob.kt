@@ -47,8 +47,8 @@ class SyncJob : JobService() {
             c.scheduler.schedule(job(c, NOW).setExtras(extras).setOverrideDeadline(0).build())
         }
 
-        fun deadline(c: Context) {
-            val signal = JobWorkItem(Intent())
+        fun deadline(c: Context, at: Long) {
+            val signal = JobWorkItem(Intent().putExtra(DeadlineReceiver.DEADLINE, at))
             if (c.scheduler.enqueue(job(c, DUE).setExpedited(true).build(), signal) != JobScheduler.RESULT_SUCCESS)
                 c.scheduler.enqueue(job(c, DUE).setOverrideDeadline(0).build(), signal)
         }
@@ -74,7 +74,8 @@ class SyncJob : JobService() {
                 if (params.jobId == DUE) {
                     var signal = params.dequeueWork()
                     while (signal != null) {
-                        synchronize(false)
+                        val firing = if (signal.deliveryCount == 1) signal.intent.getLongExtra(DeadlineReceiver.DEADLINE, 0) else 0
+                        synchronize(false, firing)
                         params.completeWork(signal)
                         signal = params.dequeueWork()
                     }
@@ -110,10 +111,10 @@ class SyncJob : JobService() {
         check(commit()) { "Could not save sync progress" }
     }
 
-    private fun synchronize(resend: Boolean) {
+    private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
         val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
-            CalendarReader(this).read(now).toMutableMap() else mutableMapOf()
+            CalendarReader(this).read(now, firing).toMutableMap() else mutableMapOf()
         val progress = getSharedPreferences("status", 0)
         val testDue = progress.getLong("testDeadline", 0)
         val testKey = "4294967295:$testDue"
@@ -122,13 +123,21 @@ class SyncJob : JobService() {
                 .put("start", testDue).put("title", "Test reminder").put("allDay", false).toString()
         }
         val delivered = getSharedPreferences("delivered", 0)
-        val expired = delivered.all.keys - desired.keys
+        // Keep ring history even if filters change or a zero catch-up window stops
+        // returning the row between the exact alarm and a second provider signal.
+        val historyCutoff = now - Duration.ofDays(7).seconds
+        val expired = delivered.all.keys.filter { it.substringAfterLast(':').toLong() < historyCutoff }
         if (expired.isNotEmpty()) delivered.edit().apply { expired.forEach { remove(it) } }.store()
         val byDeadline = desired.entries.sortedBy { it.key.substringAfter(':').toLong() }
         val (elapsed, upcoming) = byDeadline.partition { it.key.substringAfter(':').toLong() <= now }
-        val due = elapsed.filterNot { delivered.contains(it.key) }
-        DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val known = getSharedPreferences("watch", 0)
+        val due = elapsed.filterNot { delivered.contains(it.key) }
+        fun canLaunch(key: String) = DeliveryOrder.canLaunch(
+            cached = known.contains(key) && known.getString(key, "") != "ring-pending",
+            live = key.substringAfter(':').toLong() == firing,
+            attempted = delivered.contains("attempt:$key")
+        )
+        DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val settings = getSharedPreferences("settings", 0)
         val snooze = AlarmInterval.SNOOZE.secondsIn(settings).toLong()
         val timeout = AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings).toLong()
@@ -143,29 +152,34 @@ class SyncJob : JobService() {
         }
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this).use { link ->
-            if (!link.open(allowLaunch = due.isNotEmpty())) {
+            val allowLaunch = due.any { canLaunch(it.key) }
+            for ((key, _) in due) {
+                if (known.contains(key) && canLaunch(key))
+                    delivered.edit().putBoolean("attempt:$key", true).store()
+            }
+            if (!link.open(allowLaunch = allowLaunch)) {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
-            // Ring first, even if a previous session already cached this identity.
-            for ((key, row) in due) {
-                known.edit().putString(key, "pending").store()
-                link.apply(WatchLink.reminder(JSONObject(row), false))
-                known.edit().putString(key, row).store()
-                if (key == testKey && progress.getLong("testDeadline", 0) == testDue)
-                    progress.edit().remove("testDeadline").putString("testResult", "Watch confirmed the test reminder").store()
-                delivered.edit().putBoolean(key, true).store()
-            }
-            if (resend || intervals != previousConfig) {
-                link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
-                known.edit().putString("config", intervals).store()
-            }
-            for (key in obsolete) {
-                val (id, due) = key.split(':')
-                val row = JSONObject().put("id", id.toLong()).put("due", due.toLong())
-                link.apply(WatchLink.reminder(row, true))
-                known.edit().remove(key).store()
-            }
+            DeliveryOrder.send(resend || intervals != previousConfig, obsolete, due,
+                configure = {
+                    link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
+                    known.edit().putString("config", intervals).store()
+                },
+                cancel = { key ->
+                    val (id, due) = key.split(':')
+                    val row = JSONObject().put("id", id.toLong()).put("due", due.toLong())
+                    link.apply(WatchLink.reminder(row, true))
+                    known.edit().remove(key).store()
+                },
+                ring = { (key, row) ->
+                    if (!known.contains(key)) known.edit().putString(key, "ring-pending").store()
+                    link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.RING_NOW to WatchLink.number(1)))
+                    known.edit().putString(key, row).store()
+                    if (key == testKey && progress.getLong("testDeadline", 0) == testDue)
+                        progress.edit().remove("testDeadline").putString("testResult", "Watch confirmed the test reminder").store()
+                    delivered.edit().putBoolean(key, true).store()
+                })
             for ((key, row) in upcoming) {
                 if (!resend && row == known.getString(key, "")) continue
                 // Keep the identity even if the watch applies the update and the reply is lost.

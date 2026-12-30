@@ -16,6 +16,7 @@ static int ringing = -1;
 static uint32_t expires, next_buzz;
 static time_t armed;
 static bool wakeup_expected;
+static uint32_t cache_request;
 static char details[96];
 
 static bool save(int i) {
@@ -76,25 +77,23 @@ static void fit_alarm_title(const char *title) {
 static bool reconcile(bool alarm_finished) {
   uint32_t now = time(NULL);
   bool connected = connection_service_peek_pebble_app_connection();
-  bool cached_wakeup = false;
+  uint32_t floor = persist_read_int(CONNECTED_THROUGH);
   int due = -1, next = -1;
   for (int i = 0; i < ROWS; i++) {
     Reminder *r = &rows[i];
     if (r->state == EMPTY || r->state == HANDLED) continue;
+    if (r->state == OFFLINE_CACHE &&
+        (connected || !offline_eligible(r, floor) || r->due > now)) continue;
     bool obsolete = pending(r) && r->due < now && now - r->due > settings.catchup;
     for (int j = 0; j < ROWS; j++) {
       Reminder *other = &rows[j];
       if (other->state && other->occurrence == r->occurrence &&
-          !waiting_for_phone(other, now, connected) && other->deadline > r->deadline && other->deadline <= now) obsolete = true;
+          !(other->state == OFFLINE_CACHE && (connected || !offline_eligible(other, floor))) && other->deadline > r->deadline && other->deadline <= now) obsolete = true;
     }
     if (obsolete) {
       r->state = HANDLED;
       save(i);
       if (ringing == i) stop();
-      continue;
-    }
-    if (waiting_for_phone(r, now, connected)) {
-      cached_wakeup = true;
       continue;
     }
     if (r->due <= now) {
@@ -135,9 +134,8 @@ static bool reconcile(bool alarm_finished) {
       } else APP_LOG(APP_LOG_LEVEL_ERROR, "Wakeup failed: %ld", (long)id);
     }
   }
-  bool quiet_wakeup = cached_wakeup && launch_reason() == APP_LAUNCH_WAKEUP;
   bool session_expired = phone_session && now >= close_after;
-  if ((alarm_finished || quiet_wakeup || session_expired) && ringing < 0 && target == armed) {
+  if ((alarm_finished || session_expired) && ringing < 0 && target == armed) {
     if (window_stack_contains_window(window)) window_stack_pop(false);
     return false;
   }
@@ -165,13 +163,30 @@ static uint32_t integer(DictionaryIterator *d, uint32_t key) {
   return t && t->type == TUPLE_UINT && t->length == 4 ? t->value->uint32 : 0;
 }
 
-static void acknowledge(DictionaryIterator *d) {
-  uint32_t request = integer(d, MESSAGE_KEY_Request);
+static void acknowledge_request(uint32_t request) {
   if (!request) return;
   DictionaryIterator *reply;
   if (app_message_outbox_begin(&reply) == APP_MSG_OK) {
     dict_write_uint32(reply, MESSAGE_KEY_Applied, request);
     app_message_outbox_send();
+  }
+}
+
+static void acknowledge(DictionaryIterator *d) {
+  acknowledge_request(integer(d, MESSAGE_KEY_Request));
+}
+
+static void notify_worker(void) {
+  AppWorkerMessage message = {.data0 = cache_request >> 16, .data1 = cache_request & 0xffff};
+  app_worker_send_message(CACHE_CHANGED, &message);
+}
+
+static void worker_message(uint16_t type, AppWorkerMessage *message) {
+  if (type == WORKER_READY) notify_worker();
+  uint32_t request = ((uint32_t)message->data0 << 16) | message->data1;
+  if (type == CACHE_ACCEPTED && request && request == cache_request) {
+    acknowledge_request(request);
+    cache_request = 0;
   }
 }
 
@@ -208,7 +223,8 @@ static void receive(DictionaryIterator *d, void *ctx) {
     if (!title || title->type != TUPLE_CSTRING || title->length < 2 ||
         title->length > sizeof(r->title)) return;
     apply_deadline(r, occ, deadline);
-    if (pending(r)) r->state = integer(d, MESSAGE_KEY_OfflineCache) ? OFFLINE_CACHE : PENDING;
+    if (integer(d, MESSAGE_KEY_RingNow)) authorize_ring(r, time(NULL));
+    else if (pending(r)) r->state = integer(d, MESSAGE_KEY_OfflineCache) ? OFFLINE_CACHE : PENDING;
     if (dict_find(d, MESSAGE_KEY_EventStart)) {
       r->start = integer(d, MESSAGE_KEY_EventStart);
       r->all_day = integer(d, MESSAGE_KEY_AllDay);
@@ -219,9 +235,18 @@ static void receive(DictionaryIterator *d, void *ctx) {
     *r = previous;
     return;
   }
+  if (r->state == OFFLINE_CACHE) {
+    cache_request = integer(d, MESSAGE_KEY_Request);
+    if (!app_worker_is_running()) {
+      AppWorkerResult result = app_worker_launch();
+      if (result != APP_WORKER_RESULT_SUCCESS && result != APP_WORKER_RESULT_ALREADY_RUNNING) return;
+    } else {
+      notify_worker();
+    }
+  }
   if (slot == ringing) fit_alarm_title(r->title);
   reconcile(false);
-  if (armed || !wakeup_expected) acknowledge(d);
+  if (r->state != OFFLINE_CACHE && (armed || !wakeup_expected)) acknowledge(d);
 }
 
 static void click(ClickRecognizerRef rec, void *ctx) {
@@ -280,6 +305,7 @@ int main(void) {
   close_after = time(NULL) + 15;
   wakeup_service_subscribe(wake);
   tick_timer_service_subscribe(SECOND_UNIT, tick);
+  app_worker_message_subscribe(worker_message);
   app_message_register_inbox_received(receive);
   app_message_open(192, 64);
   if (reconcile(false)) {

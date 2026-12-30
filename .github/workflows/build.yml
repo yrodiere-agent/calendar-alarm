@@ -37,7 +37,9 @@ jobs:
           if-no-files-found: error
 
       - name: Test watch scheduling
-        run: cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test
+        run: |
+          cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test
+          cc -std=c99 -Wall -Werror -Itests/worker tests/worker/cache_test.c -o /tmp/cache-test && /tmp/cache-test
 
       - name: Verify closed-app wakeup and dismissal on emery
         timeout-minutes: 8
@@ -48,6 +50,10 @@ jobs:
           mkdir -p "$TEST_ARTIFACTS"
           uv run --with pillow python tests/emery.py 2>&1 | tee "$TEST_ARTIFACTS/test.log"
         shell: bash
+
+      - name: Keep another watchapp foreground through a cancelled cache deadline
+        timeout-minutes: 3
+        run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py'
 
       - uses: actions/upload-artifact@v4
         if: failure()

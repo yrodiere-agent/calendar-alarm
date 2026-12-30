@@ -10,9 +10,17 @@ int main(void) {
   apply_deadline(r, 42, deadline);
   assert(r->due == deadline && r->state == PENDING);
   r->state = OFFLINE_CACHE;
-  assert(!waiting_for_phone(r, deadline - 1, true));
-  assert(waiting_for_phone(r, deadline, true));
-  assert(!waiting_for_phone(r, deadline, false));
+  // A connected interval covered this cancelled deadline. A later offline wake
+  // may only launch for the newer entry, even though the old row is still cached.
+  assert(!offline_eligible(r, deadline + 60));
+  Reminder later = {.state = OFFLINE_CACHE, .deadline = deadline + 120};
+  assert(offline_eligible(&later, deadline + 60));
+  // A phone-authorized live ring survives transport delay even with zero catch-up.
+  authorize_ring(&later, later.deadline + 2);
+  assert(later.state == QUEUED && later.due == later.deadline + 2);
+  later.state = HANDLED;
+  authorize_ring(&later, later.deadline + 5);
+  assert(later.state == HANDLED);
   assert(cancel_pending(r, false));
   assert(r->state == EMPTY);
   apply_deadline(r, 42, deadline);
@@ -20,7 +28,6 @@ int main(void) {
   assert(!cancel_pending(r, true));
   r->state = SNOOZED;
   r->due += 600;
-  assert(!waiting_for_phone(r, r->due, true));
   apply_deadline(r, 42, deadline);
   assert(r->state == SNOOZED && r->due == deadline + 600);
   assert(!cancel_pending(r, false));

@@ -73,10 +73,10 @@ internal class CalendarReader(private val context: Context) {
         }
     }
 
-    fun read(now: Long): Map<String, String> = buildMap {
+    fun read(now: Long, firing: Long = 0): Map<String, String> = buildMap {
         val cutoff = now - AlarmInterval.CATCHUP.secondsIn(preferences)
         val uri = Instances.CONTENT_URI.buildUpon()
-        ContentUris.appendId(uri, Instant.ofEpochSecond(cutoff).toEpochMilli())
+        ContentUris.appendId(uri, Instant.ofEpochSecond(if (firing in 1..now) minOf(cutoff, firing) else cutoff).toEpochMilli())
         ContentUris.appendId(uri, Instant.ofEpochSecond(now).plus(INSTANCE_LOOKAHEAD).toEpochMilli())
         val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.TITLE, Instances.CALENDAR_ID,
             Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
@@ -99,7 +99,7 @@ internal class CalendarReader(private val context: Context) {
                     !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) continue
                 val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
                     .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else start
-                val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff)
+                val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff, firing)
                 if (deadlines.isEmpty()) continue
                 val series = if (c.missing(Instances.ORIGINAL_ID)) event else c.long(Instances.ORIGINAL_ID)
                 val instance = when {

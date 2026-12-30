@@ -10,13 +10,17 @@ class CalendarAlertReceiver : DeadlineReceiver()
 
 open class DeadlineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        SyncJob.deadline(context)
+        val at = intent.getLongExtra(DEADLINE, 0).takeIf { it > 0 }
+            ?: intent.data?.lastPathSegment?.toLongOrNull()?.div(1000)
+        SyncJob.deadline(context, at ?: 0)
     }
 
     companion object {
+        const val DEADLINE = "deadlineSeconds"
+
         fun schedule(context: Context, deadline: Long?, test: Boolean = false) {
             val alarms = context.getSystemService(AlarmManager::class.java)
-            val operation = PendingIntent.getBroadcast(context, if (test) 1 else 0, Intent(context, DeadlineReceiver::class.java),
+            val operation = PendingIntent.getBroadcast(context, if (test) 1 else 0, Intent(context, DeadlineReceiver::class.java).putExtra(DEADLINE, deadline ?: 0L),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             if (deadline == null) {
                 alarms.cancel(operation)
