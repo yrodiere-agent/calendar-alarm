@@ -8,7 +8,7 @@ keydir="${XDG_DATA_HOME:-$HOME/.local/share}/calendar-alarm"
 keystore="$keydir/release.p12"
 alias_name=calendar-alarm
 
-for tool in gh keytool base64; do command -v "$tool" >/dev/null || { echo "Install $tool and retry." >&2; exit 1; }; done
+for tool in gh keytool; do command -v "$tool" >/dev/null || { echo "Install $tool and retry." >&2; exit 1; }; done
 environments=$(gh api --paginate "repos/$repo/environments" --jq '.environments[].name')
 if ! grep -Fxq release <<< "$environments"; then
   printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
@@ -44,9 +44,9 @@ if [[ -n "$expected" && "$(printf '%s' "$expected" | tr -d ':' | tr '[:upper:]' 
   exit 1
 fi
 gh variable set CALENDAR_ALARM_CERT_SHA256 --body "$fingerprint" --env release --repo "$repo"
-set_secret() { gh secret set "$1" --env release --repo "$repo"; }
-base64 < "$keystore" | set_secret CALENDAR_ALARM_KEYSTORE_BASE64
-printf '%s' "$alias_name" | set_secret CALENDAR_ALARM_KEY_ALIAS
-printf '%s' "$signing_password" | set_secret CALENDAR_ALARM_STORE_PASSWORD
-printf '%s' "$signing_password" | set_secret CALENDAR_ALARM_KEY_PASSWORD
-printf 'GitHub signing is configured. Attach %s to the 1Password item holding your signing password.\n' "$keystore"
+secrets=$(gh secret list --env release --repo "$repo" --json name --jq '.[].name')
+if ! grep -Fxq OP_SERVICE_ACCOUNT_TOKEN <<< "$secrets"; then
+  echo 'Paste the read-only 1Password service-account token at the GitHub CLI prompt.' >&2
+  gh secret set OP_SERVICE_ACCOUNT_TOKEN --env release --repo "$repo"
+fi
+printf 'Attach %s as release.p12 to “Calendar Alarm signing” in the “Calendar Alarm Releases” vault.\n' "$keystore"

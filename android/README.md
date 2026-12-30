@@ -46,13 +46,12 @@ The official app can also show its own Timeline reminder for the same event. In 
 
 ## Configure GitHub Actions for releases
 
-For the first Calendar Alarm release, create a **Password** item named **Calendar Alarm signing** in 1Password and generate a password. On your computer, sign in to the GitHub CLI as a repository administrator. With a JDK installed, run this from the checkout:
+1. In 1Password, create a vault named **Calendar Alarm Releases**. Add a **Password** item named **Calendar Alarm signing** and generate a password.
+2. Create a 1Password service account with **read** access to that vault only. Copy its token. [Create a service account](https://developer.1password.com/docs/service-accounts/get-started/)
+3. On your computer, sign in to the GitHub CLI as a repository administrator. With a JDK installed, run `scripts/setup-release-signing` from the checkout. Enter the **signing password** at the first prompt and the **service-account token** at the GitHub prompt. The helper sets the public certificate fingerprint and the environment secret `OP_SERVICE_ACCOUNT_TOKEN`.
+4. Attach the printed **release.p12** file to the **Calendar Alarm signing** item with the field name **release.p12**. The tagged workflow reads the attachment and password from that item. [Attach a file](https://support.1password.com/files/) · [1Password CLI file references](https://developer.1password.com/docs/cli/reference/commands/read)
 
-```sh
-scripts/setup-release-signing
-```
-
-Paste the password at the hidden prompt. The script creates the signing key, configures GitHub and prints the path to **release.p12**. Attach that file to the same 1Password item and save it. The file and password together let you restore the signing identity. [Attach a file in 1Password](https://support.1password.com/files/)
+If you used the earlier GitHub-only setup, reuse its keystore and password. After the first successful vault-backed release, remove the obsolete environment secrets `CALENDAR_ALARM_KEYSTORE_BASE64`, `CALENDAR_ALARM_KEY_ALIAS`, `CALENDAR_ALARM_STORE_PASSWORD` and `CALENDAR_ALARM_KEY_PASSWORD`. Keep the fingerprint variable. To rotate the service-account token, replace `OP_SERVICE_ACCOUNT_TOKEN` in the GitHub **release** environment.
 
 After the release commit lands on main and its checks pass, push its version tag (for example, `v1.2.0`). GitHub Actions signs the APK and publishes both installers automatically. Future releases reuse the key. If setup is interrupted, rerun the command with the same password. To restore on another machine, put the backed-up file at `${XDG_DATA_HOME:-$HOME/.local/share}/calendar-alarm/release.p12` first.
 
