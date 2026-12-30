@@ -17,3 +17,10 @@ The paired checks used an API 36 emulator, a local CalendarContract account and 
 For the deep-idle run both Android apps had battery exemptions. The phone screen was off and the emulator was unplugged. For a short countdown, the emulator’s minimum time to an alarm and both idle-alarm fuzz settings were temporarily set to zero. This allowed observation of Android’s `IDLE` state with device idle mode enabled before the exact alarm woke the phone. The original settings were restored after the run.
 
 The [development commands](../../README.md#automated-verification) cover phone unit and instrumentation tests, native scheduling and worker logic, watchface wakeup, manual actions, full-cache delivery, cancellation while another app is foreground, and alarm contrast on all three supported displays.
+
+## Independent review follow-up
+
+- Android provider tests moved an event 45 days ahead with a reminder due today, then expanded a daily series of 205 occurrences and checked that exactly the earliest 200 appeared. The suite also checked stale-cache warnings and receipt invalidation after eviction.
+- The native admission test filled 24 shared slots with future entries and eight reserve slots with snoozes. A new live alarm displaced the latest future entry. The Time 2 emulator exercised a full reserve, observed the reduced capacity and changed cache revision, and accepted further deliveries after dismissal.
+- The Time 2 emulator stayed on the watchface after a dismissed live alarm was redelivered with its original identity. In a separate temporary build, forcing firmware wakeup scheduling to return `E_RANGE` made the worker take over. Snoozing returned to the watchface and the alarm reopened at the snooze deadline.
+- With another watchapp visible, the emulator rejected both the sync probe and the cancellation packet. While connected, the stale entry stayed silent. Disconnecting before a watchapp session applies the cancellation remains an open limitation. Upcoming flags outdated offline copies when the companion encounters this case.
