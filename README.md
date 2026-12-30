@@ -12,6 +12,8 @@ If you tested the earlier Event Alarm companion, remove it to prevent duplicate 
 
 For APK updates, add `https://github.com/yrodiere/calendar-alarm` as a GitHub source in Obtainium and grant Obtainium permission to install apps. Install the matching PBW from each release through the Pebble app. Installing a newer APK over the previous version keeps calendar selections and settings.
 
+Maintainers can follow the [signed GitHub release instructions](android/README.md#configure-github-actions-for-releases) and the [Pebble Appstore submission steps](pebble/appstore/README.md).
+
 ## Development
 
 Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. The PBW also includes Pebble 2 Duo (`flint`) and Pebble Round 2 (`gabbro`). Calendar Alarm Companion for Pebble requires Android 15 or later.
