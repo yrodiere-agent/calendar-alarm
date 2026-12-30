@@ -43,7 +43,7 @@ static void alarm_details(uint32_t now) {
   Reminder *event = &rows[ringing];
   time_t start = event->start;
   if (start) {
-    strftime(start_text, sizeof(start_text), event->all_day ? "%a %d %b · All day" : "%a %H:%M",
+    strftime(start_text, sizeof(start_text), event->all_day ? "All day · %d %b" : "%a %H:%M",
              event->all_day ? gmtime(&start) : localtime(&start));
   } else snprintf(start_text, sizeof(start_text), "Calendar alarm");
   details[0] = 0;
@@ -62,6 +62,15 @@ static void alarm_details(uint32_t now) {
     snprintf(details + used, sizeof(details) - used, "%s%s", line ? "\n" : "Next: ", formatted);
     after = earliest;
   }
+}
+
+static void fit_alarm_title(const char *title) {
+  GRect frame = layer_get_bounds(text_layer_get_layer(body));
+  GFont large = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  GSize needed = graphics_text_layout_get_content_size(title, large,
+      GRect(0, 0, frame.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
+  text_layer_set_font(body, needed.h <= frame.size.h ? large :
+                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
 }
 
 static void reconcile(bool alarm_finished) {
@@ -100,6 +109,7 @@ static void reconcile(bool alarm_finished) {
   if (ringing < 0 && due >= 0) {
     phone_session = false;
     ringing = due;
+    fit_alarm_title(rows[due].title);
     expires = now + settings.timeout;
     next_buzz = now;
   }
@@ -200,6 +210,7 @@ static void receive(DictionaryIterator *d, void *ctx) {
     *r = previous;
     return;
   }
+  if (slot == ringing) fit_alarm_title(r->title);
   reconcile(false);
   if (armed || !wakeup_expected) acknowledge(d);
 }
