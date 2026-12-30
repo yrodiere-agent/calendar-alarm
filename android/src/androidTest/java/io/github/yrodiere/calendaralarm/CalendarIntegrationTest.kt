@@ -59,6 +59,9 @@ class CalendarIntegrationTest {
                 fun schedule(at: Long = now) = CalendarReader(context).read(at).values.map(::JSONObject)
                     .filter { it.getString("title").startsWith(account) }
                     .map { it.getString("title") to it.getLong("due") }
+                val reader = CalendarReader(context)
+                val occurrence = reader.read(now).values.map(::JSONObject).single { it.getString("title") == account }
+                assertEquals(account, reader.calendarByOccurrence[occurrence.getLong("id")])
                 assertEquals(listOf(account to start - 300), schedule())
                 resolver.update(reminder, ContentValues().apply { put(Reminders.MINUTES, 10) }, null, null)
                 assertEquals(listOf(account to start - 600), schedule())

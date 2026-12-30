@@ -176,8 +176,10 @@ class MainActivity : AppCompatActivity() {
             val deadline = row.getLong("due")
             if (deadline <= now) continue
             val key = "${row.getLong("id")}:$deadline"
+            val source = row.remove("sourceCalendar") as? String
             val delivery = WatchInventory.delivery(current, key, row.toString(), verified)
             label(list, row.getString("title"), MaterialR.style.TextAppearance_Material3_TitleMedium)
+            if (!source.isNullOrBlank()) label(list, source, MaterialR.style.TextAppearance_Material3_BodyMedium)
             label(list, "${format.format(java.util.Date(deadline * 1000))} · $delivery",
                 MaterialR.style.TextAppearance_Material3_BodyMedium)
         }
