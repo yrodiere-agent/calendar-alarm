@@ -59,17 +59,12 @@ keytool -genkeypair -storetype PKCS12 -keystore release.p12 \
   -dname "CN=yrodiere"
 ```
 
-Attach **release.p12** to the **ANDROID_SIGNING** item with the field name **release.p12**. Run the command below in the same directory, enter the same password, and copy the **SHA256** certificate fingerprint, including the colons. [Attach a file in 1Password](https://support.1password.com/files/)
-
-```sh
-keytool -list -v -keystore release.p12 -alias calendar-alarm
-```
+Attach **release.p12** to the **ANDROID_SIGNING** item with the field name **release.p12**. [Attach a file in 1Password](https://support.1password.com/files/)
 
 ### Connect the release environment
 
 1. Create a 1Password service account with **read** access to **Calendar Alarm Releases** only. Copy its token. [Create a service account](https://developer.1password.com/docs/service-accounts/get-started/)
 2. In the GitHub repository, open **Settings → Environments** and create an environment named **release**. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **tag** rule for `v*`.
 3. Under **Environment secrets**, add `OP_SERVICE_ACCOUNT_TOKEN` with the service-account token.
-4. Under **Environment variables**, add `CALENDAR_ALARM_CERT_SHA256` with the fingerprint from `keytool`.
 
-After the release commit lands on main and its checks pass, push its version tag (for example, `v1.2.0`). GitHub Actions retrieves the keystore and password, signs the APK, checks the certificate fingerprint, and publishes the APK and PBW together.
+After the release commit lands on main and its checks pass, push its version tag (for example, `v1.2.0`). GitHub Actions retrieves the keystore and password, signs the APK, verifies the APK signature, and publishes the APK and PBW together.

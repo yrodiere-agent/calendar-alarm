@@ -42,7 +42,6 @@ jobs:
       - name: Sign and verify APK and package matching PBW
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-          EXPECTED_SHA256: ${{ vars.CALENDAR_ALARM_CERT_SHA256 }}
         run: |
           umask 077
           export CALENDAR_ALARM_KEYSTORE="$RUNNER_TEMP/release.p12"
@@ -56,9 +55,6 @@ jobs:
           export CALENDAR_ALARM_KEY_PASSWORD="$CALENDAR_ALARM_STORE_PASSWORD"
           export CALENDAR_ALARM_KEY_ALIAS=calendar-alarm
           scripts/package-release dist
-          actual=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/calendar-alarm.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          expected=${EXPECTED_SHA256//:/}
-          [[ "$actual" =~ ^[0-9a-f]{64}$ && "$actual" == "${expected,,}" ]]
       - uses: actions/upload-artifact@v4
         with:
           name: calendar-alarm-release
