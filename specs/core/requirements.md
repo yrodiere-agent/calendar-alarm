@@ -18,11 +18,9 @@ Include all calendars enabled in Pebble by default when its selection is availab
 
 ## CORE-003 Snooze and dismiss
 
-**MVP** — Dismiss is the only alarm action. An unanswered reminder continues to ring until dismissed or superseded by a later reminder for the same occurrence. If two different occurrences are due together, keep the second reminder available after the first is dismissed.
-
 Each alarm offers Snooze and Dismiss on the watch. Snooze stops the current alert and rings again after the configured interval, measured from the button press. The interval defaults to ten minutes and can be changed in app settings. Dismiss ends the current reminder. After dismissal or snooze (manual or automatic), immediately show the next already-due alarm if one is queued. Otherwise return directly to the watchface, even when future reminders are scheduled.
 
-An unanswered alarm automatically snoozes after a configurable timeout, 30 seconds by default. Its snooze interval starts when the timeout expires. When a later reminder for the same event occurrence triggers, dismiss any earlier ringing or snoozed reminders for that occurrence. Supersession also removes earlier queued reminders for that occurrence. Show one reminder at a time. Queue due reminders for other occurrences until the foreground reminder is snoozed (manually or automatically) or dismissed. Start each reminder’s unanswered timeout when it becomes visible. A snoozed reminder keeps its deadline across calendar edits, deletions and filter changes; a later reminder that triggers for the same occurrence still supersedes it.
+An unanswered alarm automatically snoozes after a configurable timeout, 30 seconds by default. Its snooze interval starts when the timeout expires. When a later reminder for the same event occurrence triggers, dismiss any earlier ringing or snoozed reminders for that occurrence. Supersession also removes earlier queued reminders for that occurrence. Show one reminder at a time. A queued calendar reminder may be removed by reconciliation if its occurrence has ended or is no longer eligible. Otherwise queue due reminders for other occurrences until the foreground reminder is snoozed (manually or automatically) or dismissed. Start each reminder’s unanswered timeout when it becomes visible. A snoozed reminder keeps its deadline across calendar edits, deletions and filter changes; a later reminder that triggers for the same occurrence still supersedes it.
 
 ## CORE-004 Schedule maintenance
 
@@ -60,7 +58,7 @@ When a filter or a relevant event property changes, reconcile the watch schedule
 
 Show the event name and the occurrence’s start time on the ringing screen. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
 
-When the same occurrence has additional upcoming reminders, show their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
+When the same occurrence has additional upcoming reminders, show up to two of their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
 
 ## CORE-008 Test reminder
 
