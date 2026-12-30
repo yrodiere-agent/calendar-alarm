@@ -84,13 +84,18 @@ internal class CalendarReader(private val context: Context) {
         val last = LAST_WATCH_SECOND * 1000
         var firstPage = true
         var remaining = MAX_OCCURRENCES
+        val excluded = preferences.all.mapNotNull { (key, enabled) ->
+            if (enabled == false && key.startsWith("calendar.")) key.substringAfter('.').toLongOrNull() else null
+        }
+        val calendars = if (excluded.isEmpty()) VISIBLE_ALARMS else
+            "$VISIBLE_ALARMS AND ${Events.CALENDAR_ID} NOT IN (${excluded.joinToString(",")})"
         val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.DISPLAY_COLOR, Instances.CALENDAR_ID,
             Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
             Instances.OWNER_ACCOUNT, Instances.RRULE, Instances.RDATE, Instances.ORIGINAL_ID,
             Instances.ORIGINAL_INSTANCE_TIME, Instances.ORGANIZER)
         while (remaining > 0 && from <= last) {
             // Jump empty gaps without expanding every intervening recurrence in the provider.
-            val relevant = "$VISIBLE_ALARMS AND (dtstart>=? OR dtend>=? OR lastDate>=? OR " +
+            val relevant = "$calendars AND (dtstart>=? OR dtend>=? OR lastDate>=? OR " +
                 "(lastDate IS NULL AND (rrule IS NOT NULL OR rdate IS NOT NULL)))"
             val at = from.toString()
             val earliest = query(Events.CONTENT_URI, arrayOf(Events.DTSTART), relevant, at, at, at,
@@ -102,7 +107,7 @@ internal class CalendarReader(private val context: Context) {
             ContentUris.appendId(uri, start)
             ContentUris.appendId(uri, end)
             // Instances includes overlaps. Only the first page should admit an earlier start.
-            val selection = if (firstPage) VISIBLE_ALARMS else "$VISIBLE_ALARMS AND begin>=?"
+            val selection = if (firstPage) calendars else "$calendars AND begin>=?"
             val args = if (firstPage) emptyArray() else arrayOf(start.toString())
             query(uri.build(), columns, selection, *args, order = "begin, event_id").use { c ->
                 while (remaining > 0 && c.moveToNext()) {
@@ -129,7 +134,7 @@ internal class CalendarReader(private val context: Context) {
             Events.AVAILABILITY_TENTATIVE -> Availability.TENTATIVE
             else -> Availability.UNKNOWN
         }
-        if (!included("calendar", c.text(Instances.CALENDAR_ID)) || !included("duration", (if (allDay) EventLength.ALL_DAY else EventLength.TIMED).key) ||
+        if (!included("duration", (if (allDay) EventLength.ALL_DAY else EventLength.TIMED).key) ||
             !included("availability", availability.key) ||
             !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) return true
         val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
