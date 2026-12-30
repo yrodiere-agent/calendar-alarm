@@ -2,9 +2,11 @@
 #include "../../src/c/reminder.h"
 
 static AppTimer *timer;
-static uint32_t launched_through;
+static uint32_t launched_through, timer_deadline;
 
 static void scan(void *unused) {
+  uint32_t firing = timer_deadline;
+  timer_deadline = 0;
   timer = NULL;
   if (connection_service_peek_pebble_app_connection()) return;
   uint32_t now = time(NULL), next = 0;
@@ -14,14 +16,20 @@ static void scan(void *unused) {
     Reminder row;
     if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) != sizeof(row) ||
         !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
-    if (row.deadline <= now) launch = true;
+    if (row.deadline <= now) {
+      launch = true;
+      if (row.deadline == firing) persist_write_int(OFFLINE_RING_DEADLINE, firing);
+    }
     else if (!next || row.deadline < next) next = row.deadline;
   }
   if (launch) {
     launched_through = now;
     worker_launch_app();
   }
-  if (next) timer = app_timer_register((next - now) * 1000, scan, NULL);
+  if (next) {
+    timer_deadline = next;
+    timer = app_timer_register((next - now) * 1000, scan, NULL);
+  }
 }
 
 static void reschedule(void) {

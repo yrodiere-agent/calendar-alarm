@@ -78,10 +78,15 @@ static bool reconcile(bool alarm_finished) {
   uint32_t now = time(NULL);
   bool connected = connection_service_peek_pebble_app_connection();
   uint32_t floor = persist_read_int(CONNECTED_THROUGH);
+  uint32_t offline_firing = persist_read_int(OFFLINE_RING_DEADLINE);
   int due = -1, next = -1;
   for (int i = 0; i < ROWS; i++) {
     Reminder *r = &rows[i];
     if (r->state == EMPTY || r->state == HANDLED) continue;
+    if (offline_eligible(r, floor) && r->deadline == offline_firing) {
+      authorize_ring(r, now);
+      save(i);
+    }
     if (r->state == OFFLINE_CACHE &&
         (connected || !offline_eligible(r, floor) || r->due > now)) continue;
     bool obsolete = pending(r) && r->due < now && now - r->due > settings.catchup;

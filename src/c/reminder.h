@@ -5,7 +5,7 @@
 // One persistent record per (occurrence, original reminder deadline).
 enum { EMPTY, PENDING, SNOOZED, HANDLED, QUEUED, QUEUED_SNOOZE, OFFLINE_CACHE };
 enum { WORKER_READY = 1, CACHE_CHANGED, CACHE_ACCEPTED };
-enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11, CONNECTED_THROUGH = 12 };
+enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11, CONNECTED_THROUGH = 12, OFFLINE_RING_DEADLINE = 13 };
 typedef struct {
   uint32_t occurrence, deadline, due, state;
   char title[64];

@@ -11,7 +11,7 @@ static time_t fake_time(time_t *);
 static Reminder stored[ROWS];
 static bool connected = true;
 static time_t clock_seconds = 100;
-static int floor_value, launches, acknowledgements;
+static int floor_value, live_deadline, launches, acknowledgements;
 static uint32_t delay;
 struct AppTimer { int unused; };
 static AppTimer scheduled;
@@ -20,8 +20,11 @@ static time_t fake_time(time_t *unused) { return clock_seconds; }
 bool connection_service_peek_pebble_app_connection(void) { return connected; }
 int32_t persist_read_int(uint32_t key) { assert(key == CONNECTED_THROUGH); return floor_value; }
 int persist_write_int(uint32_t key, int32_t value) {
-  assert(key == CONNECTED_THROUGH);
-  floor_value = value;
+  if (key == OFFLINE_RING_DEADLINE) live_deadline = value;
+  else {
+    assert(key == CONNECTED_THROUGH);
+    floor_value = value;
+  }
   return sizeof(value);
 }
 int persist_read_data(uint32_t key, void *buf, size_t size) {
@@ -55,9 +58,9 @@ int main(void) {
   connection_changed(false);
   assert(launches == 0 && delay == 30000);
   assert(!offline_eligible(&stored[0], floor_value));
-  clock_seconds = 180;
+  clock_seconds = 182;
   scan(NULL);
-  assert(launches == 1 && offline_eligible(&stored[1], floor_value));
+  assert(launches == 1 && live_deadline == 180 && offline_eligible(&stored[1], floor_value));
   scan(NULL);
   assert(launches == 1);
   return 0;
