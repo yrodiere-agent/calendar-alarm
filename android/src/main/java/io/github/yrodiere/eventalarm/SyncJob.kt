@@ -18,6 +18,7 @@ import java.util.concurrent.Future
 class SyncJob : JobService() {
     companion object {
         private const val CHANGES = 1
+        private const val OFFLINE_LIMIT = 24
         private const val PERIODIC = 2
         private const val NOW = 3
         private const val DUE = 5
@@ -52,8 +53,6 @@ class SyncJob : JobService() {
             if (c.scheduler.enqueue(job(c, DUE).setExpedited(true).build(), signal) != JobScheduler.RESULT_SUCCESS)
                 c.scheduler.enqueue(job(c, DUE).setOverrideDeadline(0).build(), signal)
         }
-
-
     }
 
     private val running = mutableMapOf<JobParameters, Future<*>>()
@@ -107,7 +106,7 @@ class SyncJob : JobService() {
     private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
         val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
-            CalendarReader(this).read(now, firing).toMutableMap() else mutableMapOf()
+            CalendarReader(this).read(now, firing) else emptyMap()
         val delivered = getSharedPreferences("delivered", 0)
         // Keep ring history even if filters change or a zero catch-up window stops
         // returning the row between the exact alarm and a second provider signal.
@@ -131,8 +130,10 @@ class SyncJob : JobService() {
         val catchup = AlarmInterval.CATCHUP.secondsIn(settings).toLong()
         val intervals = "$snooze:$timeout:$catchup"
         val previousConfig = known.getString("config", "").orEmpty()
-        val obsolete = known.all.keys - "config" - desired.keys
-        val changed = obsolete.isNotEmpty() || desired.any { (key, row) -> row != known.getString(key, "") }
+        val cache = upcoming.take(OFFLINE_LIMIT)
+        val retained = (elapsed + cache).map { it.key }.toSet()
+        val obsolete = known.all.keys - "config" - retained
+        val changed = obsolete.isNotEmpty() || cache.any { (key, row) -> row != known.getString(key, "") }
         if (due.isEmpty() && !resend && !changed && (intervals == previousConfig || (desired.isEmpty() && previousConfig.isEmpty()))) {
             status("${desired.size} calendar reminders · schedule current")
             return
@@ -148,24 +149,29 @@ class SyncJob : JobService() {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
+            fun cancel(key: String) {
+                val (id, deadline) = key.split(':')
+                val row = JSONObject().put("id", id.toLong()).put("due", deadline.toLong())
+                link.apply(WatchLink.reminder(row, true))
+                known.edit().remove(key).store()
+            }
             DeliveryOrder.send(resend || intervals != previousConfig, obsolete, due,
                 configure = {
                     link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
                     known.edit().putString("config", intervals).store()
                 },
-                cancel = { key ->
-                    val (id, due) = key.split(':')
-                    val row = JSONObject().put("id", id.toLong()).put("due", due.toLong())
-                    link.apply(WatchLink.reminder(row, true))
-                    known.edit().remove(key).store()
-                },
+                cancel = ::cancel,
                 ring = { (key, row) ->
                     if (!known.contains(key)) known.edit().putString(key, "ring-pending").store()
                     link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.RING_NOW to WatchLink.number(1)))
                     known.edit().putString(key, row).store()
                     delivered.edit().putBoolean(key, true).store()
                 })
-            for ((key, row) in upcoming) {
+            val admitted = cache.take(link.cacheCapacity)
+            for ((key, _) in cache.drop(admitted.size)) {
+                if (known.contains(key)) cancel(key)
+            }
+            for ((key, row) in admitted) {
                 if (!resend && row == known.getString(key, "")) continue
                 // Keep the identity even if the watch applies the update and the reply is lost.
                 known.edit().putString(key, "pending").store()
@@ -173,7 +179,7 @@ class SyncJob : JobService() {
                 known.edit().putString(key, row).store()
             }
             link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
-            status("${desired.size} calendar reminders · watch confirmed")
+            status("${admitted.size} upcoming reminders · watch confirmed")
         }
     }
 }

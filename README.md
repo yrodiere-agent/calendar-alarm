@@ -27,9 +27,9 @@ Press Back to leave the app. At the deadline the watch should open the alarm. Wh
 
 Key 13 marks an upcoming reminder as an offline fallback. At its cached deadline, a connected watch defers to the phone’s current calendar. A watch worker monitors disconnection and opens an offline alarm without disturbing another watchapp at connected cache deadlines. The cache acknowledgement requires the worker to respond. Key 14 authorizes a live ring for the original reminder identity, including when delivery crosses a second boundary.
 
-The numeric message keys are declared in [package.json](pebble/package.json). Version 1 accepts unsigned 32-bit integers. Each reminder has a nonzero occurrence ID shared by its reminders, a Unix timestamp in seconds, and a title of up to 63 UTF-8 bytes. The companion includes the event start for display and sends the all-day flag only for all-day events. With an event start present, an omitted flag means timed, including when updating a previously all-day event. Repeating an update with the same ID and timestamp updates its title. To cancel a pending reminder, send the same keys 0–2 with `--uint` and include `4=1`. To reschedule, cancel the old deadline and send the new one. To configure snooze, unanswered timeout and catch-up in seconds, send keys 0, 5, 6 and 7 together. Their defaults are 600, 30 and 43200.
+The numeric message keys are declared in [package.json](pebble/package.json). Version 1 accepts unsigned 32-bit integers. Each reminder has a nonzero occurrence ID shared by its reminders, a Unix timestamp in seconds, and a title of up to 63 UTF-8 bytes. Optional key 15 carries the occurrence end for catch-up. A watch acknowledgement reports its current offline capacity in key 16. The companion includes the event start for display and sends the all-day flag only for all-day events. With an event start present, an omitted flag means timed, including when updating a previously all-day event. Repeating an update with the same ID and timestamp updates its title. To cancel a pending reminder, send the same keys 0–2 with `--uint` and include `4=1`. To reschedule, cancel the old deadline and send the new one. To configure snooze, unanswered timeout and catch-up in seconds, send keys 0, 5, 6 and 7 together. Their defaults are 600, 30 and 43200.
 
-The prototype holds 24 records, including snoozes and handled reminder history. Handled records are reusable after seven days. The receiver currently logs a full store on the watch. The companion retries unconfirmed changes. Each watch acknowledgement covers one update.
+The watch has 24 shared reminder slots and eight additional slots reserved for live alarms. Handled records are reusable after seven days. The receiver currently logs a full store on the watch. The companion retries unconfirmed changes. Each watch acknowledgement covers one update.
 
 ## Automated verification
 
@@ -42,6 +42,7 @@ gradle -p android assembleDebug testDebugUnitTest
 gradle -p android connectedDebugAndroidTest
 (cd pebble && pebble build) && uv run --with pillow python tests/emery.py
 "$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py
+"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py
 ```
 
 The phone encoder and emery test share a wire-format fixture. The emulator test moves its timestamps to a live deadline, reads the alarm title from the screen, presses Down, and checks the watchface after dismissal and redelivery. GitHub Actions runs these checks on pull requests and pushes to main.

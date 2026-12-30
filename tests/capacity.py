@@ -1,0 +1,37 @@
+"""Exercise live delivery after filling the available offline slots on emery."""
+import subprocess
+import time
+from pathlib import Path
+from queue import Queue
+from uuid import UUID
+
+from libpebble2.communication import PebbleConnection
+from libpebble2.services.appmessage import AppMessageService, CString, Uint32
+from pebble_tool.sdk.emulator import ManagedEmulatorTransport
+
+alarm = UUID("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
+project = Path(__file__).resolve().parents[1] / "pebble"
+subprocess.run(["pebble", "install", "--emulator", "emery", "--vnc"], cwd=project, check=True)
+watch = PebbleConnection(ManagedEmulatorTransport("emery", vnc_enabled=True))
+watch.connect()
+watch.run_async()
+messages = AppMessageService(watch)
+acks = Queue()
+messages.register_handler("appmessage", lambda tx, app, data: acks.put(data) if app == alarm else None)
+
+def apply(token, fields):
+    messages.send_message(alarm, {0: Uint32(1), 9: Uint32(token), **fields})
+    reply = acks.get(timeout=5)
+    assert reply[10] == token, reply
+    return reply[16]
+
+capacity = apply(200, {})
+now = int(time.time())
+assert 0 <= capacity <= 24
+for index in range(capacity):
+    apply(201 + index, {1: Uint32(now + index), 2: Uint32(now + 3600 + index),
+                        3: CString("Offline slot"), 13: Uint32(1)})
+apply(230, {1: Uint32(now), 2: Uint32(now), 3: CString("Live capacity"), 14: Uint32(1)})
+for index in range(capacity):
+    apply(231 + index, {1: Uint32(now + index), 2: Uint32(now + 3600 + index), 4: Uint32(1)})
+subprocess.run(["pebble", "emu-button", "--emulator", "emery", "--vnc", "click", "down"], check=True)

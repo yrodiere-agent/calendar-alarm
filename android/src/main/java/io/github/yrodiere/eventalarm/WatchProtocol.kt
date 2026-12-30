@@ -19,6 +19,7 @@ internal object WatchProtocol {
     const val APPLIED = 10
     const val FINISH = 11
     const val ALL_DAY = 12
+    const val CACHE_CAPACITY = 16
     const val EVENT_END = 15
     const val RING_NOW = 14
     const val OFFLINE_CACHE = 13

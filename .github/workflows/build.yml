@@ -56,6 +56,10 @@ jobs:
         timeout-minutes: 3
         run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py'
 
+      - name: Verify live delivery with a full offline cache
+        timeout-minutes: 2
+        run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py'
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

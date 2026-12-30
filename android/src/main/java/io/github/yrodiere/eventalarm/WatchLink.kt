@@ -20,7 +20,11 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
     private val sender = DefaultPebbleSender(context)
     private val picker = DefaultPebbleAndroidAppPicker.getInstance(context).apply { enableAutoSelect = false }
 
+    var cacheCapacity = 24
+        private set
+
     companion object {
+        private data class Reply(val watch: String, val capacity: Int?)
         val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
         private const val PHONE = "coredevices.coreapp"
         private val transmissionTimeout = 12.seconds
@@ -29,10 +33,10 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
         private val launchPollInterval = 500.milliseconds
         private const val LAUNCH_ATTEMPTS = 8
         private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
-        private val pending = ConcurrentHashMap<Int, Channel<String>>()
+        private val pending = ConcurrentHashMap<Int, Channel<Reply>>()
 
-        fun applied(request: Int, watch: String) {
-            pending[request]?.trySend(watch)
+        fun applied(request: Int, watch: String, capacity: Int?) {
+            pending[request]?.trySend(Reply(watch, capacity))
         }
 
         fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
@@ -56,7 +60,7 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
             WatchProtocol.VERSION.toUInt() to number(WatchProtocol.CURRENT_VERSION),
             WatchProtocol.REQUEST.toUInt() to number(request.toLong())
         )
-        val replies = Channel<String>(Channel.UNLIMITED)
+        val replies = Channel<Reply>(Channel.UNLIMITED)
         pending[request] = replies
         try {
             val results = withTimeout(transmissionTimeout) { sender.sendDataToPebble(APP, packet, targets) }
@@ -70,9 +74,15 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
                     else -> error("PebbleKit 2 delivery failed: $result")
                 }
             }
+            var capacity = 24
             withTimeout(acknowledgementTimeout) {
-                while (outstanding.isNotEmpty()) outstanding.remove(replies.receive())
+                while (outstanding.isNotEmpty()) {
+                    val reply = replies.receive()
+                    if (outstanding.remove(reply.watch) && reply.capacity != null)
+                        capacity = minOf(capacity, reply.capacity.coerceAtLeast(0))
+                }
             }
+            cacheCapacity = capacity
             return true
         } finally {
             pending.remove(request)

@@ -16,7 +16,8 @@ class WatchListener : BasePebbleListenerService() {
     ): ReceiveResult {
         val token = data[WatchProtocol.APPLIED.toUInt()] as? PebbleDictionaryItem.UInt32 ?: return ReceiveResult.Nack
         if (watchappUUID != WatchLink.APP) return ReceiveResult.Nack
-        WatchLink.applied(token.value.toInt(), watch.value)
+        val capacity = data[WatchProtocol.CACHE_CAPACITY.toUInt()] as? PebbleDictionaryItem.UInt32
+        WatchLink.applied(token.value.toInt(), watch.value, capacity?.value?.toInt())
         return ReceiveResult.Ack
     }
 }

@@ -178,6 +178,7 @@ static void acknowledge_request(uint32_t request) {
   DictionaryIterator *reply;
   if (app_message_outbox_begin(&reply) == APP_MSG_OK) {
     dict_write_uint32(reply, MESSAGE_KEY_Applied, request);
+    dict_write_uint32(reply, MESSAGE_KEY_CacheCapacity, cache_capacity(rows, time(NULL)));
     app_message_outbox_send();
   }
 }
@@ -220,7 +221,7 @@ static void receive(DictionaryIterator *d, void *ctx) {
   }
   uint32_t occ = integer(d, MESSAGE_KEY_Occurrence), deadline = integer(d, MESSAGE_KEY_Deadline);
   if (!occ || !deadline) { reconcile(false); acknowledge(d); return; }
-  int slot = reminder_slot(rows, occ, deadline, time(NULL));
+  int slot = admission_slot(rows, occ, deadline, time(NULL), integer(d, MESSAGE_KEY_RingNow) != 0);
   if (slot < 0 && integer(d, MESSAGE_KEY_Cancel)) { acknowledge(d); return; }
   if (slot < 0) { APP_LOG(APP_LOG_LEVEL_ERROR, "Reminder storage full"); return; }
   Reminder *r = &rows[slot];
