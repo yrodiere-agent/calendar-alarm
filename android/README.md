@@ -76,3 +76,19 @@ unset CALENDAR_ALARM_STORE_PASSWORD CALENDAR_ALARM_KEY_PASSWORD
 The script verifies the APK and prints its certificate fingerprint. Record that fingerprint for future releases. Attach the APK and PBW from the output directory to the same GitHub release. Android requires the installed APK and its update to share a signing identity. Moving from a debug build with a different signature requires uninstalling the debug app first, which removes its local settings. [Android app signing](https://developer.android.com/studio/publish/app-signing)
 
 The official app can also show its own Timeline reminder for the same event. In paired-emulator testing the firmware popup covered the Calendar Alarm screen. To keep calendar pins and use Calendar Alarm for alerts, leave **Settings → Phone → Calendar → Enable Calendar** on and turn off **Calendar Reminders** in the official app.
+
+### Configure GitHub Actions for releases
+
+Create a GitHub Actions environment named `release` in the upstream repository under **Settings → Environments**. Restrict its deployment tags to `v*`. From your local checkout of the upstream repository, load the keystore path, alias and passwords as described above, then set the four environment secrets:
+
+```bash
+base64 < "$CALENDAR_ALARM_KEYSTORE" | gh secret set CALENDAR_ALARM_KEYSTORE_BASE64 --env release
+for name in CALENDAR_ALARM_KEY_ALIAS CALENDAR_ALARM_STORE_PASSWORD CALENDAR_ALARM_KEY_PASSWORD; do
+  printf '%s' "${!name}" | gh secret set "$name" --env release
+done
+unset CALENDAR_ALARM_STORE_PASSWORD CALENDAR_ALARM_KEY_PASSWORD
+```
+
+Set the environment **variable** `CALENDAR_ALARM_CERT_SHA256` to the certificate’s SHA-256 fingerprint from `keytool -list -v`. The workflow accepts either case, with or without colons. Keep an independent backup of the keystore and its credentials.
+
+Once the release commit is on main and its checks pass, tag that commit `v1.2.0` and push the tag to the upstream repository. The release workflow checks both version names, builds both packages, verifies the APK against your fingerprint, and publishes them together. Pull-request builds use a debug signature and do not use the release environment.

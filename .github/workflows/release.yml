@@ -1,0 +1,79 @@
+name: Publish Calendar Alarm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check release version
+        run: |
+          version=$(jq -r .version pebble/package.json)
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          grep -Fxq "        versionName '$version'" android/build.gradle
+      - uses: astral-sh/setup-uv@v5
+      - name: Install Pebble SDK
+        run: |
+          uv tool install --python 3.13 pebble-tool
+          "$HOME/.local/bin/pebble" sdk install 4.44
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Sign and verify APK and package matching PBW
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CALENDAR_ALARM_KEYSTORE_BASE64 }}
+          CALENDAR_ALARM_KEY_ALIAS: ${{ secrets.CALENDAR_ALARM_KEY_ALIAS }}
+          CALENDAR_ALARM_STORE_PASSWORD: ${{ secrets.CALENDAR_ALARM_STORE_PASSWORD }}
+          CALENDAR_ALARM_KEY_PASSWORD: ${{ secrets.CALENDAR_ALARM_KEY_PASSWORD }}
+          EXPECTED_SHA256: ${{ vars.CALENDAR_ALARM_CERT_SHA256 }}
+        run: |
+          umask 077
+          export CALENDAR_ALARM_KEYSTORE="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$CALENDAR_ALARM_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$CALENDAR_ALARM_KEYSTORE"
+          scripts/package-release dist
+          actual=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/calendar-alarm.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          expected=${EXPECTED_SHA256//:/}
+          [[ "$actual" =~ ^[0-9a-f]{64}$ && "$actual" == "${expected,,}" ]]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calendar-alarm-release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: calendar-alarm-release
+          path: dist
+      - name: Publish both installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Calendar Alarm ${GITHUB_REF_NAME#v}" --generate-notes \
+            dist/calendar-alarm.apk dist/calendar-alarm.pbw
