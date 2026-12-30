@@ -13,11 +13,18 @@ static void scan(void *unused) {
   uint32_t now = time(NULL), next = 0;
   uint32_t floor = persist_read_int(CONNECTED_THROUGH);
   uint32_t retired = floor;
+  uint32_t fallback = persist_read_int(FALLBACK_TIME);
   bool launch = false;
   for (int i = 0; i < ROWS; i++) {
     Reminder row = {0};
-    if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) < (int)offsetof(Reminder, end) ||
-        (row.end && now >= row.end) || !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
+    if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) < (int)offsetof(Reminder, end)) continue;
+    if (fallback && row.due == fallback && (row.state == SNOOZED || row.state == PENDING)) {
+      if (fallback <= now) {
+        persist_write_int(FALLBACK_TIME, 0);
+        launch = true;
+      } else if (!next || fallback < next) next = fallback;
+    }
+    if ((row.end && now >= row.end) || !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
     if (row.deadline <= now) {
       if (connected) {
         if (row.deadline > retired) retired = row.deadline;
@@ -53,6 +60,13 @@ static void connection_changed(bool connected) {
 }
 
 static void cache_changed(uint16_t type, AppWorkerMessage *message) {
+  if (type == ARM_FALLBACK) {
+    uint32_t target = ((uint32_t)message->data0 << 16) | message->data1;
+    if (persist_write_int(FALLBACK_TIME, target) != (int)sizeof(target)) return;
+    reschedule();
+    app_worker_send_message(FALLBACK_ARMED, message);
+    return;
+  }
   if (type != CACHE_CHANGED) return;
   reschedule();
   app_worker_send_message(CACHE_ACCEPTED, message);

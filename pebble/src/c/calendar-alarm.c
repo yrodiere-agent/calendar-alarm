@@ -22,6 +22,8 @@ static bool dismissed;
 static int ringing = -1;
 static uint32_t expires, next_buzz;
 static time_t armed;
+static time_t requested_fallback, worker_armed;
+static bool close_when_armed;
 static bool wakeup_expected;
 static uint32_t cache_request;
 static char details[96];
@@ -166,7 +168,18 @@ static void alarm_colors(void) {
 #endif
 }
 
+static void request_fallback(uint32_t target) {
+  requested_fallback = target;
+  if (!app_worker_is_running()) {
+    app_worker_launch();
+    return;
+  }
+  AppWorkerMessage message = {.data0 = target >> 16, .data1 = target & 0xffff};
+  app_worker_send_message(ARM_FALLBACK, &message);
+}
+
 static bool reconcile(bool alarm_finished) {
+  if (alarm_finished) close_when_armed = true;
   uint32_t now = time(NULL);
   bool connected = connection_service_peek_pebble_app_connection();
   uint32_t floor = persist_read_int(CONNECTED_THROUGH);
@@ -216,6 +229,7 @@ static bool reconcile(bool alarm_finished) {
   if (ringing < 0 && due >= 0) {
     phone_session = false;
     ringing = due;
+    close_when_armed = false;
     if (settings.backlight) {
       light_enable(true);
       light_until = now + settings.backlight;
@@ -231,7 +245,9 @@ static bool reconcile(bool alarm_finished) {
   }
   time_t target = next < 0 ? 0 : rows[next].due;
   wakeup_expected = target != 0;
-  if (target != armed) {
+  if (target != requested_fallback) requested_fallback = 0;
+  if (target != worker_armed) worker_armed = 0;
+  if (target != armed && (!worker_armed || target != worker_armed)) {
     wakeup_cancel_all();
     armed = 0;
     if (target) {
@@ -239,11 +255,15 @@ static bool reconcile(bool alarm_finished) {
       if (id >= 0) {
         armed = target;
         persist_write_int(WAKE_ID, id);
-      } else APP_LOG(APP_LOG_LEVEL_ERROR, "Wakeup failed: %ld", (long)id);
+      } else {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Using worker for wakeup: %ld", (long)id);
+        request_fallback(target);
+      }
     }
   }
   bool session_expired = phone_session && now >= close_after;
-  if ((alarm_finished || session_expired) && !confirmation && ringing < 0 && target == armed) {
+  if ((close_when_armed || session_expired) && !confirmation && ringing < 0 &&
+      (target == armed || (worker_armed && target == worker_armed))) {
     if (window_stack_contains_window(window)) window_stack_pop(false);
     return false;
   }
@@ -300,8 +320,15 @@ static void notify_worker(void) {
 }
 
 static void worker_message(uint16_t type, AppWorkerMessage *message) {
-  if (type == WORKER_READY) notify_worker();
+  if (type == WORKER_READY) {
+    notify_worker();
+    if (requested_fallback) request_fallback(requested_fallback);
+  }
   uint32_t request = ((uint32_t)message->data0 << 16) | message->data1;
+  if (type == FALLBACK_ARMED && request && (time_t)request == requested_fallback) {
+    worker_armed = request;
+    reconcile(false);
+  }
   if (type == CACHE_ACCEPTED && request && request == cache_request) {
     acknowledge_request(request);
     cache_request = 0;
@@ -381,7 +408,7 @@ static void receive(DictionaryIterator *d, void *ctx) {
   }
   if (slot == ringing) fit_alarm_title(r->title);
   reconcile(false);
-  if (r->state != OFFLINE_CACHE && (armed || !wakeup_expected)) acknowledge(d);
+  if (r->state != OFFLINE_CACHE && (armed || worker_armed || !wakeup_expected)) acknowledge(d);
 }
 
 static void end_confirmation(void *unused) {
