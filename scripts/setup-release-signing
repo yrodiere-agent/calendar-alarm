@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Bootstrap or restore the signing key for the Calendar Alarm release workflow.
+set -euo pipefail
+umask 077
+repo=yrodiere/calendar-alarm
+environment="repos/$repo/environments/release"
+keydir="${XDG_DATA_HOME:-$HOME/.local/share}/calendar-alarm"
+keystore="$keydir/release.p12"
+alias_name=calendar-alarm
+
+for tool in gh keytool base64; do command -v "$tool" >/dev/null || { echo "Install $tool and retry." >&2; exit 1; }; done
+environments=$(gh api --paginate "repos/$repo/environments" --jq '.environments[].name')
+if ! grep -Fxq release <<< "$environments"; then
+  printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
+    gh api -X PUT "$environment" --input - >/dev/null
+fi
+if [[ $(gh api "$environment" --jq '.deployment_branch_policy.custom_branch_policies') == true ]]; then
+  tags=$(gh api --paginate "$environment/deployment-branch-policies" --jq '.branch_policies[] | select(.type == "tag") | .name')
+  if ! grep -Fxq 'v*' <<< "$tags"; then
+    gh api -X POST "$environment/deployment-branch-policies" -f type=tag -f 'name=v*' >/dev/null
+  fi
+fi
+expected=$(gh variable list --env release --repo "$repo" --limit 1000 --json name,value \
+  --jq '.[] | select(.name == "CALENDAR_ALARM_CERT_SHA256") | .value')
+if [[ ! -f "$keystore" && -n "$expected" ]]; then
+  echo "Restore release.p12 from your backup to $keystore and retry." >&2
+  exit 1
+fi
+mkdir -p "$keydir"
+printf 'Signing password (save it in 1Password): ' >&2
+IFS= read -rs signing_password
+printf '\n' >&2
+export signing_password
+if [[ ! -f "$keystore" ]]; then
+  keytool -genkeypair -storetype PKCS12 -keystore "$keystore" -alias "$alias_name" \
+    -storepass:env signing_password -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=yrodiere'
+fi
+fingerprint=$(keytool -J-Duser.language=en -J-Duser.country=US -list -v -keystore "$keystore" \
+  -alias "$alias_name" -storepass:env signing_password | awk '$1 == "SHA256:" && !found { print $2; found=1 }')
+fingerprint=$(printf '%s' "$fingerprint" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+[[ "$fingerprint" =~ ^[0-9a-f]{64}$ ]] || { echo 'Could not read the signing certificate fingerprint.' >&2; exit 1; }
+if [[ -n "$expected" && "$(printf '%s' "$expected" | tr -d ':' | tr '[:upper:]' '[:lower:]')" != "$fingerprint" ]]; then
+  echo 'The local key differs from the configured release certificate. Restore the original key.' >&2
+  exit 1
+fi
+gh variable set CALENDAR_ALARM_CERT_SHA256 --body "$fingerprint" --env release --repo "$repo"
+set_secret() { gh secret set "$1" --env release --repo "$repo"; }
+base64 < "$keystore" | set_secret CALENDAR_ALARM_KEYSTORE_BASE64
+printf '%s' "$alias_name" | set_secret CALENDAR_ALARM_KEY_ALIAS
+printf '%s' "$signing_password" | set_secret CALENDAR_ALARM_STORE_PASSWORD
+printf '%s' "$signing_password" | set_secret CALENDAR_ALARM_KEY_PASSWORD
+printf 'GitHub signing is configured. Attach %s to the 1Password item holding your signing password.\n' "$keystore"
