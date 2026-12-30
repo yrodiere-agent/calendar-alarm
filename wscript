@@ -3,6 +3,7 @@
 #
 # Feel free to customize this to your needs.
 #
+import base64
 import os.path
 
 top = '.'
@@ -24,6 +25,15 @@ def configure(ctx):
 
 
 def build(ctx):
+    # The official phone app reads locker artwork as URLs from appinfo.json.
+    # Embed the PNG so sideloads display the artwork without an image host.
+    icon = ctx.path.find_node('resources/locker/event-alarm.png')
+    if icon:
+        url = 'data:image/png;base64,' + base64.b64encode(icon.read('rb')).decode('ascii')
+        # Pebble uses the screenshot image for the large Active tile.
+        for platform in ctx.env.TARGET_PLATFORMS:
+            env = ctx.all_envs[platform]
+            env.PROJECT_INFO = dict(env.PROJECT_INFO, images={'list': url, 'screenshot': url})
     ctx.load('pebble_sdk')
 
     build_worker = os.path.exists('worker_src')

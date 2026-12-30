@@ -1,0 +1,101 @@
+package io.github.yrodiere.eventalarm
+
+import android.content.Context
+import io.rebble.pebblekit2.client.DefaultPebbleAndroidAppPicker
+import io.rebble.pebblekit2.client.DefaultPebbleSender
+import io.rebble.pebblekit2.common.model.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ThreadLocalRandom
+import java.util.concurrent.atomic.AtomicInteger
+
+internal class WatchLink(context: Context) : AutoCloseable {
+    private val sender = DefaultPebbleSender(context)
+    private val picker = DefaultPebbleAndroidAppPicker.getInstance(context).apply { enableAutoSelect = false }
+
+    companion object {
+        val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
+        private const val PHONE = "coredevices.coreapp"
+        private val transmissionTimeout = 12.seconds
+        private val acknowledgementTimeout = 4.seconds
+        private val selectionTimeout = 5.seconds
+        private val launchPollInterval = 500.milliseconds
+        private const val LAUNCH_ATTEMPTS = 8
+        private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
+        private val pending = ConcurrentHashMap<Int, Channel<String>>()
+
+        fun applied(request: Int, watch: String) {
+            pending[request]?.trySend(watch)
+        }
+
+        fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
+
+        fun reminder(row: JSONObject, cancel: Boolean): Map<Int, PebbleDictionaryItem> = buildMap {
+            put(WatchProtocol.OCCURRENCE, number(row.getLong("id")))
+            put(WatchProtocol.DEADLINE, number(row.getLong("due")))
+            if (cancel) put(WatchProtocol.CANCEL, number(1))
+            else {
+                put(WatchProtocol.EVENT_START, number(row.getLong("start")))
+                if (row.getBoolean("allDay")) put(WatchProtocol.ALL_DAY, number(1))
+                put(WatchProtocol.TITLE, PebbleDictionaryItem.Text(row.getString("title")))
+            }
+        }
+    }
+
+    private suspend fun exchange(fields: Map<Int, PebbleDictionaryItem>): Boolean {
+        val request = sequence.updateAndGet { if (it == Int.MAX_VALUE) 1 else it + 1 }
+        val packet = fields.mapKeys { it.key.toUInt() } + mapOf(
+            WatchProtocol.VERSION.toUInt() to number(WatchProtocol.CURRENT_VERSION),
+            WatchProtocol.REQUEST.toUInt() to number(request.toLong())
+        )
+        val replies = Channel<String>(Channel.UNLIMITED)
+        pending[request] = replies
+        try {
+            val results = withTimeout(transmissionTimeout) { sender.sendDataToPebble(APP, packet) }
+            check(!results.isNullOrEmpty()) { "Waiting for the paired Pebble" }
+            val outstanding = mutableSetOf<String>()
+            for ((watch, result) in results) {
+                when (result) {
+                    TransmissionResult.FailedDifferentAppOpen -> return false
+                    TransmissionResult.FailedNoPermissions -> error("Allow the Event Alarm companion in the Pebble app")
+                    TransmissionResult.Success -> outstanding.add(watch.value)
+                    else -> error("PebbleKit 2 delivery failed: $result")
+                }
+            }
+            withTimeout(acknowledgementTimeout) {
+                while (outstanding.isNotEmpty()) outstanding.remove(replies.receive())
+            }
+            return true
+        } finally {
+            pending.remove(request)
+            replies.close()
+        }
+    }
+
+    // SyncJob serializes calls on its interruptible background executor.
+    fun open(allowLaunch: Boolean): Boolean = runBlocking {
+        check(PHONE in picker.getAllEligibleApps()) { "Install the Pebble mobile app" }
+        withTimeout(selectionTimeout) { picker.selectApp(PHONE) }
+        if (exchange(emptyMap())) return@runBlocking true
+        if (!allowLaunch) return@runBlocking false
+        withTimeout(transmissionTimeout) { sender.startAppOnTheWatch(APP) }
+        repeat(LAUNCH_ATTEMPTS) {
+            delay(launchPollInterval)
+            if (exchange(emptyMap())) return@runBlocking true
+        }
+        error("Waiting for Event Alarm to open on the watch")
+    }
+
+    fun apply(fields: Map<Int, PebbleDictionaryItem>) = runBlocking {
+        check(exchange(fields)) { "Event Alarm closed during sync" }
+    }
+
+    override fun close() = sender.close()
+}

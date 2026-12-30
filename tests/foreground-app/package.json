@@ -1,0 +1,14 @@
+{
+  "name": "foreground-check",
+  "author": "Event Alarm",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "pebble": {
+    "displayName": "Foreground check",
+    "uuid": "8ae4426d-b56e-4dfe-99b0-b92899ab9330",
+    "sdkVersion": "3",
+    "targetPlatforms": ["emery"],
+    "watchapp": {"watchface": false},
+    "resources": {"media": []}
+  }
+}

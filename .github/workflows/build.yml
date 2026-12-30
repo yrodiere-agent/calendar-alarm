@@ -35,3 +35,92 @@ jobs:
           name: pebble-build
           path: build/*.pbw
           if-no-files-found: error
+
+      - name: Test watch scheduling
+        run: |
+          cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test
+          cc -std=c99 -Wall -Werror -Itests/worker tests/worker/cache_test.c -o /tmp/cache-test && /tmp/cache-test
+
+      - name: Verify closed-app wakeup and dismissal on emery
+        timeout-minutes: 8
+        env:
+          TEST_ARTIFACTS: /tmp/emery-results
+        run: |
+          sudo apt-get install -y tesseract-ocr libsdl2-2.0-0 libpulse0
+          mkdir -p "$TEST_ARTIFACTS"
+          uv run --with pillow python tests/emery.py 2>&1 | tee "$TEST_ARTIFACTS/test.log"
+        shell: bash
+
+      - name: Keep another watchapp foreground through a cancelled cache deadline
+        timeout-minutes: 3
+        run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py'
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: emery-results
+          path: /tmp/emery-results
+
+  android:
+    strategy:
+      matrix:
+        api: ['35', '37.0']
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - run: gradle -p android assembleDebug testDebugUnitTest
+      - name: Upload companion APK
+        if: matrix.api == '35'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-companion-debug
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          script: gradle -p android connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-test-results-${{ matrix.api }}
+          path: |
+            android/build/outputs/androidTest-results
+            android/build/reports
+
+  installers:
+    name: Package phone testing download
+    needs: [build, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pebble-build
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-companion-debug
+          path: installers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: event-alarm-installers
+          path: installers/
+          if-no-files-found: error

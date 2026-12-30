@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Adapted from Material Icons calendar_today and notifications (Apache-2.0). -->
+    <group android:translateX="25" android:translateY="27" android:scaleX="2" android:scaleY="2">
+        <clip-path android:pathData="M0,0H24V11H17V17H13V24H0Z"/>
+        <path android:fillColor="#FFF9EC" android:pathData="M20,3h-1V1h-2v2H7V1H5v2H4c-1.1,0 -2,.9 -2,2v16c0,1.1 .9,2 2,2h16c1.1,0 2,-.9 2,-2V5c0,-1.1 -.9,-2 -2,-2zM20,21H4V8h16z"/>
+        <path android:fillColor="#FFF9EC" android:pathData="M6,10h3v3H6zM11,10h3v3h-3zM6,15h3v3H6z"/>
+    </group>
+    <group android:translateX="47" android:translateY="45" android:scaleX="1.75" android:scaleY="1.75">
+        <path android:fillColor="#FFC857" android:pathData="M12,22c1.1,0 2,-.9 2,-2h-4c0,1.1 .89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-.83 -.67,-1.5 -1.5,-1.5S10.5,3.17 10.5,4v.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1z"/>
+    </group>
+</vector>

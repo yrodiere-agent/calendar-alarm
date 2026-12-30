@@ -5,3 +5,10 @@ Read [README.md](README.md) for the project’s purpose and current status.
 - After app changes, follow the [Pebble verification skill](.agents/skills/pebble-verify/SKILL.md), inspect the result and report what you tested.
 
 The shared verification skill is maintained in yrodiere/diagface. Copy that file into event-alarm when updating it.
+
+## Manual alarm testing
+
+- Open the emery emulator in a live window on the shared desktop. If running headlessly with VNC, open a viewer on that desktop and verify it is connected.
+- Start with the emulator’s default watchface. Keep it selected throughout the test. Use a fresh, clearly named synthetic reminder for each run.
+- Tell the tester when to watch. Set the reminder while Event Alarm is open, then immediately return to the default watchface. Allow about five seconds on the watchface before the reminder fires.
+- Verify that the watchface was visible and that the alarm opened by itself with the expected event name. Leave the viewer open and the alarm buttons to the tester.
