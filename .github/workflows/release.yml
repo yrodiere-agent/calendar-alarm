@@ -3,21 +3,31 @@ name: Publish Calendar Alarm
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, e.g. 1.2.0'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
 
 jobs:
   package:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: release
     steps:
       - uses: actions/checkout@v4
       - name: Derive package versions from the tag
-        run: scripts/release-version "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+        run: scripts/release-version "$RELEASE_TAG" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v5
       - name: Install Pebble SDK
         run: |
@@ -64,14 +74,19 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/download-artifact@v4
         with:
           name: calendar-alarm-release
           path: dist
+      - name: Tag the packaged commit
+        if: github.event_name == 'workflow_dispatch'
+        run: git push origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"
       - name: Publish both installers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Calendar Alarm ${GITHUB_REF_NAME#v}" --generate-notes \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Calendar Alarm ${RELEASE_TAG#v}" --generate-notes \
             dist/calendar-alarm.apk dist/calendar-alarm.pbw
