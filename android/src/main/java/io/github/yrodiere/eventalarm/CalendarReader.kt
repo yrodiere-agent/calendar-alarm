@@ -80,7 +80,7 @@ internal class CalendarReader(private val context: Context) {
         val from = if (firing in 1..now) minOf(cutoff, firing) else cutoff
         ContentUris.appendId(uri, Instant.ofEpochSecond(from).minus(Duration.ofDays(1)).toEpochMilli())
         ContentUris.appendId(uri, Instant.ofEpochSecond(now).plus(INSTANCE_LOOKAHEAD).toEpochMilli())
-        val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.CALENDAR_ID,
+        val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.DISPLAY_COLOR, Instances.CALENDAR_ID,
             Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
             Instances.OWNER_ACCOUNT, Instances.RRULE, Instances.RDATE, Instances.ORIGINAL_ID,
             Instances.ORIGINAL_INSTANCE_TIME, Instances.ORGANIZER)
@@ -117,6 +117,7 @@ internal class CalendarReader(private val context: Context) {
                 for (due in deadlines) {
                     val row = JSONObject().put("id", id).put("due", due).put("start", start).put("end", localEnd)
                         .put("title", WatchProtocol.title(c.text(Instances.TITLE))).put("allDay", allDay)
+                    if (!c.missing(Instances.DISPLAY_COLOR)) row.put("color", c.int(Instances.DISPLAY_COLOR).toLong() and 0xffffffL)
                     put("$id:$due", row.toString())
                 }
             }

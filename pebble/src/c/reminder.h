@@ -9,7 +9,7 @@ enum { CACHE_ROWS = 24, ROWS = CACHE_ROWS + 8, FIRST_ROW = 100, WAKE_ID = 10, SE
 typedef struct {
   uint32_t occurrence, deadline, due, state;
   char title[64];
-  uint32_t start, all_day, end;
+  uint32_t start, all_day, end, color;
 } Reminder;
 
 static inline bool reusable(const Reminder *r, uint32_t now) {

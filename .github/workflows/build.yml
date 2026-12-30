@@ -60,6 +60,12 @@ jobs:
         timeout-minutes: 2
         run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py'
 
+      - name: Check alarm contrast on all supported displays
+        timeout-minutes: 5
+        env:
+          TEST_ARTIFACTS: /tmp/emery-results
+        run: uv run --with pillow python tests/colors.py
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

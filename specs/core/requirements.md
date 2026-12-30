@@ -88,7 +88,7 @@ On foreground launch, request Android’s battery optimization exemption for the
 
 Give manual Snooze and Dismiss distinct confirmation animations on the watch. Apply the action on the button press. Preserve the CORE-003 transition to the watchface or the next due alarm without requiring another input.
 
-## CORE-014 Alarm screen color (deferred)
+## CORE-014 Alarm screen color
 
 On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Whether users can override the colors remains open.
 

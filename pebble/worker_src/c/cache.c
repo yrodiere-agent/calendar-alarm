@@ -1,4 +1,5 @@
 #include <pebble_worker.h>
+#include <stddef.h>
 #include "../../src/c/reminder.h"
 
 static AppTimer *timer;
@@ -15,7 +16,7 @@ static void scan(void *unused) {
   bool launch = false;
   for (int i = 0; i < ROWS; i++) {
     Reminder row = {0};
-    if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) < (int)(sizeof(row) - sizeof(row.end)) ||
+    if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) < (int)offsetof(Reminder, end) ||
         (row.end && now >= row.end) || !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
     if (row.deadline <= now) {
       if (connected) {

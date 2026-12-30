@@ -43,6 +43,7 @@ gradle -p android connectedDebugAndroidTest
 (cd pebble && pebble build) && uv run --with pillow python tests/emery.py
 "$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py
 "$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py
+uv run --with pillow python tests/colors.py
 ```
 
 The phone encoder and emery test share a wire-format fixture. The emulator test moves its timestamps to a live deadline, reads the alarm title from the screen, presses Down, and checks the watchface after dismissal and redelivery. GitHub Actions runs these checks on pull requests and pushes to main.

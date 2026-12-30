@@ -76,6 +76,21 @@ static void fit_alarm_title(const char *title) {
                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
 }
 
+static void alarm_colors(void) {
+#ifdef PBL_COLOR
+  uint32_t rgb = ringing >= 0 ? rows[ringing].color : 0;
+  GColor bg = rgb ? GColorFromRGB(rgb >> 16, rgb >> 8, rgb) : GColorWhite;
+  // Linear sRGB luminance for the four levels of each Pebble color channel.
+  static const int linear[] = {0, 91, 402, 1000};
+  int luminance = 213 * linear[bg.r] + 715 * linear[bg.g] + 72 * linear[bg.b];
+  GColor fg = luminance > 179000 ? GColorBlack : GColorWhite;
+  window_set_background_color(window, bg);
+  text_layer_set_text_color(heading, fg);
+  text_layer_set_text_color(body, fg);
+  text_layer_set_text_color(actions, fg);
+#endif
+}
+
 static bool reconcile(bool alarm_finished) {
   uint32_t now = time(NULL);
   bool connected = connection_service_peek_pebble_app_connection();
@@ -151,6 +166,7 @@ static bool reconcile(bool alarm_finished) {
     if (window_stack_contains_window(window)) window_stack_pop(false);
     return false;
   }
+  alarm_colors();
   layer_set_hidden(action_bar_layer_get_layer(action_bar), ringing < 0);
   if (phone_session && ringing < 0) {
     text_layer_set_text(heading, "Event Alarm");
@@ -240,6 +256,7 @@ static void receive(DictionaryIterator *d, void *ctx) {
     if (!title || title->type != TUPLE_CSTRING || title->length < 2 ||
         title->length > sizeof(r->title)) return;
     apply_deadline(r, occ, deadline);
+    r->color = dict_find(d, MESSAGE_KEY_Color) ? 0x1000000 | integer(d, MESSAGE_KEY_Color) : 0;
     r->end = integer(d, MESSAGE_KEY_EventEnd);
     if (integer(d, MESSAGE_KEY_RingNow) && (!r->end || (uint32_t)time(NULL) < r->end)) authorize_ring(r, time(NULL));
     else if (pending(r)) r->state = integer(d, MESSAGE_KEY_OfflineCache) ? OFFLINE_CACHE : PENDING;
@@ -295,6 +312,7 @@ static TextLayer *label(int y, int h, const char *font) {
   int margin = PBL_IF_ROUND_ELSE(22, 4);
   TextLayer *layer = text_layer_create(GRect(margin, y, w - margin - ACTION_BAR_WIDTH - 4, h));
   text_layer_set_font(layer, fonts_get_system_font(font));
+  text_layer_set_background_color(layer, GColorClear);
   text_layer_set_text_alignment(layer, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(layer));
   return layer;
