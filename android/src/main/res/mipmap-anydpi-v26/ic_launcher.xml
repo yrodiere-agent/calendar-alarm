@@ -1,0 +1,5 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/event_alarm_teal"/>
+    <foreground android:drawable="@drawable/event_alarm_mark"/>
+    <monochrome android:drawable="@drawable/event_alarm_mark"/>
+</adaptive-icon>
