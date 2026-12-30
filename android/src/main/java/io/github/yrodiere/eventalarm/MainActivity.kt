@@ -379,7 +379,7 @@ class MainActivity : AppCompatActivity() {
     private fun hasCalendarAccess() = checkSelfPermission(READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
     private fun permissionButton() {
-        label(form, "Calendar access lets Event Alarm read your reminders. You can enable Calendar under Permissions in the phone’s app settings.",
+        label(form, "Calendar access lets Calendar Alarm read your reminders. You can enable Calendar under Permissions in the phone’s app settings.",
             MaterialR.style.TextAppearance_Material3_BodyMedium)
         form.addView(button("Allow calendar access", MaterialR.attr.materialButtonOutlinedStyle) {
             if (settings.getBoolean("calendarDenied", false) && !shouldShowRequestPermissionRationale(READ_CALENDAR)) {

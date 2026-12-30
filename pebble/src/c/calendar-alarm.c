@@ -256,13 +256,13 @@ static bool reconcile(bool alarm_finished) {
     return true;
   }
   if (phone_session && ringing < 0) {
-    text_layer_set_text(heading, "Event Alarm");
+    text_layer_set_text(heading, "Calendar Alarm");
     text_layer_set_text(body, "Syncing reminders…");
     text_layer_set_text(actions, "");
     return true;
   }
   if (ringing >= 0) alarm_details(now);
-  text_layer_set_text(heading, ringing >= 0 ? start_text : "Event Alarm");
+  text_layer_set_text(heading, ringing >= 0 ? start_text : "Calendar Alarm");
   text_layer_set_text(body, ringing >= 0 ? rows[ringing].title :
                       next >= 0 ? rows[next].title : "No reminders scheduled");
   if (ringing < 0 && next >= 0) {

@@ -22,7 +22,7 @@ class CalendarIntegrationTest {
     private val resolver = context.contentResolver
 
     @Test fun providerReflectsReminderEditsAndCancellation() {
-        val account = "event-alarm-test-" + UUID.randomUUID()
+        val account = "calendar-alarm-test-" + UUID.randomUUID()
         val calendarUri = Calendars.CONTENT_URI.buildUpon()
             .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
             .appendQueryParameter(Calendars.ACCOUNT_NAME, account)

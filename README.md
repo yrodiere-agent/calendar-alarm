@@ -1,18 +1,18 @@
-# event-alarm
+# Calendar Alarm
 
 Persistent calendar alarms for Android 15 or later and Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. iPhone and older Pebbles are unsupported. This is a hobby project with no support service. If you need a fix, contributions are welcome. Reviews may take time.
 
-event-alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The phone triggers connected alarms at their deadlines. During an alarm it refreshes the watch’s cache so subsequent reminders can ring offline. The watch schedules its own snoozes. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
+Calendar Alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The phone triggers connected alarms at their deadlines. During an alarm it refreshes the watch’s cache so subsequent reminders can ring offline. The watch schedules its own snoozes. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
 
 ## Install from a release
 
-Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/event-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Event Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.
+Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/calendar-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Calendar Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.
 
-For APK updates, add `https://github.com/yrodiere/event-alarm` as a GitHub source in Obtainium and grant Obtainium permission to install apps. Install the matching PBW from each release through the Pebble app. Installing a newer APK over the previous version keeps calendar selections and settings.
+For APK updates, add `https://github.com/yrodiere/calendar-alarm` as a GitHub source in Obtainium and grant Obtainium permission to install apps. Install the matching PBW from each release through the Pebble app. Installing a newer APK over the previous version keeps calendar selections and settings.
 
 ## Development
 
-Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. The PBW also includes Pebble 2 Duo (`flint`) and Pebble Round 2 (`gabbro`). Event Alarm Companion for Pebble requires Android 15 or later.
+Pebble Time 2 (2026), called `emery` in the Pebble SDK, is the primary target. The PBW also includes Pebble 2 Duo (`flint`) and Pebble Round 2 (`gabbro`). Calendar Alarm Companion for Pebble requires Android 15 or later.
 
 ```sh
 cd pebble
@@ -41,7 +41,7 @@ The watch has 24 shared reminder slots and eight additional slots reserved for l
 
 ## Automated verification
 
-Run these commands from the repository root. The Android emulator test needs a disposable API 36 emulator visible to adb. It creates and removes a local calendar. The emery test needs Pebble SDK 4.44, a disposable emery emulator on the default watchface, Tesseract with English data, and Python with Pillow. It installs the built PBW and records screenshots under `/tmp/event-alarm-emery-test` or `$TEST_ARTIFACTS`.
+Run these commands from the repository root. The Android emulator test needs a disposable API 36 emulator visible to adb. It creates and removes a local calendar. The emery test needs Pebble SDK 4.44, a disposable emery emulator on the default watchface, Tesseract with English data, and Python with Pillow. It installs the built PBW and records screenshots under `/tmp/calendar-alarm-emery-test` or `$TEST_ARTIFACTS`.
 
 ```sh
 cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminder-test

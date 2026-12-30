@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build and verify the two assets for a tagged release.
 set -euo pipefail
-: "${EVENT_ALARM_KEYSTORE:?Set the path to the release keystore}"
-: "${EVENT_ALARM_KEY_ALIAS:?Set the signing key alias}"
-: "${EVENT_ALARM_STORE_PASSWORD:?Set the keystore password}"
-: "${EVENT_ALARM_KEY_PASSWORD:?Set the key password}"
+: "${CALENDAR_ALARM_KEYSTORE:?Set the path to the release keystore}"
+: "${CALENDAR_ALARM_KEY_ALIAS:?Set the signing key alias}"
+: "${CALENDAR_ALARM_STORE_PASSWORD:?Set the keystore password}"
+: "${CALENDAR_ALARM_KEY_PASSWORD:?Set the key password}"
 : "${ANDROID_HOME:?Set the Android SDK path}"
 root=$(cd "$(dirname "$0")/.." && pwd)
 destination=${1:?Supply a new output directory}
@@ -12,15 +12,15 @@ if [[ -e "$destination" ]]; then
     echo "Output path already exists: $destination" >&2
     exit 1
 fi
-stage=$(mktemp -d "$(dirname "$destination")/.event-alarm-release.XXXXXXXX")
+stage=$(mktemp -d "$(dirname "$destination")/.calendar-alarm-release.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 (cd "$root/pebble" && pebble build)
 gradle -p "$root/android" assembleRelease
 signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-"$signer" sign --ks "$EVENT_ALARM_KEYSTORE" --ks-key-alias "$EVENT_ALARM_KEY_ALIAS" \
-    --ks-pass env:EVENT_ALARM_STORE_PASSWORD --key-pass env:EVENT_ALARM_KEY_PASSWORD \
-    --out "$stage/event-alarm.apk" "$root/android/build/outputs/apk/release/event-alarm-companion-release-unsigned.apk"
-"$signer" verify --verbose --print-certs "$stage/event-alarm.apk"
-rm -f "$stage/event-alarm.apk.idsig"
-cp "$root/pebble/build/pebble.pbw" "$stage/event-alarm.pbw"
+"$signer" sign --ks "$CALENDAR_ALARM_KEYSTORE" --ks-key-alias "$CALENDAR_ALARM_KEY_ALIAS" \
+    --ks-pass env:CALENDAR_ALARM_STORE_PASSWORD --key-pass env:CALENDAR_ALARM_KEY_PASSWORD \
+    --out "$stage/calendar-alarm.apk" "$root/android/build/outputs/apk/release/calendar-alarm-companion-release-unsigned.apk"
+"$signer" verify --verbose --print-certs "$stage/calendar-alarm.apk"
+rm -f "$stage/calendar-alarm.apk.idsig"
+cp "$root/pebble/build/pebble.pbw" "$stage/calendar-alarm.pbw"
 mv -T "$stage" "$destination"

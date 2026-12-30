@@ -40,7 +40,7 @@ else:
 assert time.time() < deadline - 5, "Setup finished too late to test the deadline"
 states = []
 watch.register_endpoint(AppRunState, lambda packet: states.append((type(packet.data).__name__, packet.data.uuid)))
-# The phone drops the future deadline on cancellation. Its routine probe must never launch Event Alarm.
+# The phone drops the future deadline on cancellation. Its routine probe must never launch Calendar Alarm.
 rejections = Queue()
 messages.register_handler("nack", lambda tx, app: rejections.put(tx) if app == alarm else None)
 probe = messages.send_message(alarm, {0: Uint32(1), 9: Uint32(124)})

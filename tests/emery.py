@@ -7,7 +7,7 @@ import time
 
 from PIL import Image, ImageChops
 
-output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/event-alarm-emery-test"))
+output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/calendar-alarm-emery-test"))
 output.mkdir(parents=True, exist_ok=True)
 
 

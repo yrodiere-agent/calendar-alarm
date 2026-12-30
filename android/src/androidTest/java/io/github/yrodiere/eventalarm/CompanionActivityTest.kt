@@ -57,7 +57,7 @@ class CompanionActivityTest {
                 scenario.onActivity { activity ->
                     val info = activity.packageManager.getActivityInfo(activity.componentName, 0)
                     val label = info.loadLabel(activity.packageManager).toString()
-                    assertEquals("Event Alarm Companion for Pebble", label)
+                    assertEquals("Calendar Alarm Companion for Pebble", label)
                     assertTrue(visible(activity, label).isNotEmpty())
                     assertEquals(1, monitor.hits)
                     assertTrue(visible(activity, "Status: Not exempt").isNotEmpty())

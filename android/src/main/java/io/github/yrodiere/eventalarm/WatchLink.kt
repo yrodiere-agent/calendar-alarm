@@ -74,7 +74,7 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
             for ((watch, result) in results) {
                 when (result) {
                     TransmissionResult.FailedDifferentAppOpen -> return false
-                    TransmissionResult.FailedNoPermissions -> error("Allow the Event Alarm companion in the Pebble app")
+                    TransmissionResult.FailedNoPermissions -> error("Allow the Calendar Alarm companion in the Pebble app")
                     TransmissionResult.Success -> outstanding.add(watch.value)
                     else -> error("PebbleKit 2 delivery failed: $result")
                 }
@@ -110,11 +110,11 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
             delay(launchPollInterval)
             if (exchange(mapOf(WatchProtocol.INSTALLATION to number(candidate)))) return true
         }
-        error("Waiting for Event Alarm to open on the watch")
+        error("Waiting for Calendar Alarm to open on the watch")
     }
 
     fun apply(fields: Map<Int, PebbleDictionaryItem>) = runBlocking {
-        check(exchange(fields)) { "Event Alarm closed during sync" }
+        check(exchange(fields)) { "Calendar Alarm closed during sync" }
     }
 
     override fun close() = sender.close()

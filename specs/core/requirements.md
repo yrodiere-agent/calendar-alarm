@@ -34,7 +34,7 @@ On late discovery, reconciliation or watch startup, consider only the latest sch
 
 While connected, propagate reminder additions, edits and cancellations promptly enough to handle edits made shortly before the reminder falls due. For example, with the watch connected and the phone locked, if Android exposes a 09:45 edit moving a reminder to 09:50, ring at 09:50 and suppress the old alarm. If the reminder is cancelled instead, suppress it.
 
-Routine sync must leave the current watch screen visible. Calendar changes, manual sync, phone startup and reconnection must not bring Event Alarm to the foreground. The sole sync-only exception is watch startup: if initializing the offline cache requires a visible session, it may open briefly and must close on completion or timeout. An alarm due during initialization takes priority.
+Routine sync must leave the current watch screen visible. Calendar changes, manual sync, phone startup and reconnection must not bring Calendar Alarm to the foreground. The sole sync-only exception is watch startup: if initializing the offline cache requires a visible session, it may open briefly and must close on completion or timeout. An alarm due during initialization takes priority.
 
 The Android companion communicates through PebbleKit 2 with package-scoped permission. Users must be able to synchronize reminders with legacy PebbleKit disabled.
 
@@ -74,11 +74,11 @@ Use Material Design controls in the Android companion. Display snooze, unanswere
 
 ## CORE-010 Phone-triggered alarms and offline delivery
 
-At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Event Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder confirmed for offline delivery. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal. A connected alarm must still ring at its deadline when the watch cannot accept more upcoming reminders. Preserve active snoozes and give the soonest remaining reminders priority for offline delivery.
+At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Calendar Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder confirmed for offline delivery. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal. A connected alarm must still ring at its deadline when the watch cannot accept more upcoming reminders. Preserve active snoozes and give the soonest remaining reminders priority for offline delivery.
 
 ## CORE-011 Supported devices
 
-Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later models once their SDK target is available and verified. The Android companion requires Android 15 (API 35) or later. Its launcher label and screen title both read “Event Alarm Companion for Pebble”.
+Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later models once their SDK target is available and verified. The Android companion requires Android 15 (API 35) or later. Its launcher label and screen title both read “Calendar Alarm Companion for Pebble”.
 
 ## CORE-012 Companion battery exemption
 

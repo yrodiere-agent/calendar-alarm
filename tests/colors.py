@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 project = Path(__file__).resolve().parents[1] / "pebble"
-output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/event-alarm-colors"))
+output = Path(os.environ.get("TEST_ARTIFACTS", "/tmp/calendar-alarm-colors"))
 output.mkdir(parents=True, exist_ok=True)
 for platform in ("emery", "gabbro", "flint"):
     def pebble(command, *args):
