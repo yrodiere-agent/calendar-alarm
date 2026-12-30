@@ -43,6 +43,7 @@ internal class WatchLink(context: Context) : AutoCloseable {
             if (cancel) put(WatchProtocol.CANCEL, number(1))
             else {
                 put(WatchProtocol.EVENT_START, number(row.getLong("start")))
+                if (row.has("end")) put(WatchProtocol.EVENT_END, number(row.getLong("end")))
                 if (row.getBoolean("allDay")) put(WatchProtocol.ALL_DAY, number(1))
                 put(WatchProtocol.TITLE, PebbleDictionaryItem.Text(row.getString("title")))
             }

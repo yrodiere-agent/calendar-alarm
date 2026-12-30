@@ -9,7 +9,7 @@ enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11, CONNECTED_THROUG
 typedef struct {
   uint32_t occurrence, deadline, due, state;
   char title[64];
-  uint32_t start, all_day;
+  uint32_t start, all_day, end;
 } Reminder;
 
 static inline int reminder_slot(Reminder rows[ROWS], uint32_t occ, uint32_t deadline, uint32_t now) {
@@ -50,5 +50,5 @@ static inline bool cancel_pending(Reminder *r, bool ringing) {
 
 static inline void apply_deadline(Reminder *r, uint32_t occ, uint32_t deadline) {
   if (r->state && r->occurrence == occ && r->deadline == deadline) return;
-  *r = (Reminder){occ, deadline, deadline, PENDING, "", 0, 0};
+  *r = (Reminder){occ, deadline, deadline, PENDING, "", 0, 0, 0};
 }

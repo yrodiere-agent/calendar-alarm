@@ -56,12 +56,15 @@ class CalendarIntegrationTest {
                     put(Reminders.MINUTES, 5)
                     put(Reminders.METHOD, Reminders.METHOD_ALERT)
                 }))
-                fun schedule() = CalendarReader(context).read(now).values.map(::JSONObject)
+                fun schedule(at: Long = now) = CalendarReader(context).read(at).values.map(::JSONObject)
                     .filter { it.getString("title").startsWith(account) }
                     .map { it.getString("title") to it.getLong("due") }
                 assertEquals(listOf(account to start - 300), schedule())
                 resolver.update(reminder, ContentValues().apply { put(Reminders.MINUTES, 10) }, null, null)
                 assertEquals(listOf(account to start - 600), schedule())
+                assertEquals(listOf(account to start - 600), schedule(start + 599))
+                assertTrue(schedule(start + 600).isEmpty())
+                assertTrue(schedule(start + 601).isEmpty())
                 resolver.update(alert, ContentValues().apply { put(Events.STATUS, Events.STATUS_CANCELED) }, null, null)
                 assertTrue(schedule().isEmpty())
             } finally {

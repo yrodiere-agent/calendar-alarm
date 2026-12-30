@@ -76,9 +76,11 @@ internal class CalendarReader(private val context: Context) {
     fun read(now: Long, firing: Long = 0): Map<String, String> = buildMap {
         val cutoff = now - AlarmInterval.CATCHUP.secondsIn(preferences)
         val uri = Instances.CONTENT_URI.buildUpon()
-        ContentUris.appendId(uri, Instant.ofEpochSecond(if (firing in 1..now) minOf(cutoff, firing) else cutoff).toEpochMilli())
+        // Provider all-day bounds are UTC dates. Their local end may be on the next UTC day.
+        val from = if (firing in 1..now) minOf(cutoff, firing) else cutoff
+        ContentUris.appendId(uri, Instant.ofEpochSecond(from).minus(Duration.ofDays(1)).toEpochMilli())
         ContentUris.appendId(uri, Instant.ofEpochSecond(now).plus(INSTANCE_LOOKAHEAD).toEpochMilli())
-        val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.TITLE, Instances.CALENDAR_ID,
+        val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.CALENDAR_ID,
             Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
             Instances.OWNER_ACCOUNT, Instances.RRULE, Instances.RDATE, Instances.ORIGINAL_ID,
             Instances.ORIGINAL_INSTANCE_TIME, Instances.ORGANIZER)
@@ -88,6 +90,10 @@ internal class CalendarReader(private val context: Context) {
                 val event = c.long(Instances.EVENT_ID)
                 val start = Instant.ofEpochMilli(c.long(Instances.BEGIN)).epochSecond
                 val allDay = c.int(Instances.ALL_DAY) != 0
+                val end = Instant.ofEpochMilli(c.long(Instances.END))
+                val localEnd = if (allDay) end.atZone(ZoneOffset.UTC).toLocalDate()
+                    .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else end.epochSecond
+                if (now >= localEnd) continue
                 val availability = if (c.missing(Instances.AVAILABILITY)) Availability.UNKNOWN else when (c.int(Instances.AVAILABILITY)) {
                     Events.AVAILABILITY_BUSY -> Availability.BUSY
                     Events.AVAILABILITY_FREE -> Availability.FREE
@@ -109,7 +115,7 @@ internal class CalendarReader(private val context: Context) {
                 }
                 val id = occurrence("$series:$instance")
                 for (due in deadlines) {
-                    val row = JSONObject().put("id", id).put("due", due).put("start", start)
+                    val row = JSONObject().put("id", id).put("due", due).put("start", start).put("end", localEnd)
                         .put("title", WatchProtocol.title(c.text(Instances.TITLE))).put("allDay", allDay)
                     put("$id:$due", row.toString())
                 }

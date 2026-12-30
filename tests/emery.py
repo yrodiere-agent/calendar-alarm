@@ -92,3 +92,11 @@ send(cached)
 time.sleep(1)
 expect_alarm("phone-triggered", "Orbit review")
 pebble("emu-button", "click", "down")
+
+# Late delivery at the occurrence end must remain silent, even with live authorization.
+pebble("install")
+ended = int(time.time())
+send({**fixture, "1": ended, "2": ended - 60, "15": ended, "14": 1})
+pebble("send-app-message", "--uint", "0=1", "11=1")
+time.sleep(3)
+assert_watchface(face, "ended")

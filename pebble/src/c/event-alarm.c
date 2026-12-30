@@ -83,6 +83,11 @@ static bool reconcile(bool alarm_finished) {
   for (int i = 0; i < ROWS; i++) {
     Reminder *r = &rows[i];
     if (r->state == EMPTY || r->state == HANDLED) continue;
+    if (pending(r) && r->end && now >= r->end) {
+      r->state = HANDLED;
+      save(i);
+      continue;
+    }
     if (offline_eligible(r, floor) && r->deadline == offline_firing) {
       authorize_ring(r, now);
       save(i);
@@ -228,7 +233,8 @@ static void receive(DictionaryIterator *d, void *ctx) {
     if (!title || title->type != TUPLE_CSTRING || title->length < 2 ||
         title->length > sizeof(r->title)) return;
     apply_deadline(r, occ, deadline);
-    if (integer(d, MESSAGE_KEY_RingNow)) authorize_ring(r, time(NULL));
+    r->end = integer(d, MESSAGE_KEY_EventEnd);
+    if (integer(d, MESSAGE_KEY_RingNow) && (!r->end || (uint32_t)time(NULL) < r->end)) authorize_ring(r, time(NULL));
     else if (pending(r)) r->state = integer(d, MESSAGE_KEY_OfflineCache) ? OFFLINE_CACHE : PENDING;
     if (dict_find(d, MESSAGE_KEY_EventStart)) {
       r->start = integer(d, MESSAGE_KEY_EventStart);

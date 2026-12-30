@@ -66,5 +66,9 @@ int main(void) {
   assert(launches == 1 && live_deadline == 180 && offline_eligible(&stored[1], floor_value));
   scan(NULL);
   assert(launches == 1);
+  stored[2] = (Reminder){.state = OFFLINE_CACHE, .deadline = 190, .end = 200};
+  clock_seconds = 200;
+  scan(NULL);
+  assert(launches == 1);
   return 0;
 }

@@ -24,7 +24,7 @@
     "messageKeys": {
       "Version": 0, "Occurrence": 1, "Deadline": 2, "Title": 3, "Cancel": 4,
       "SnoozeSeconds": 5, "TimeoutSeconds": 6, "CatchupSeconds": 7,
-      "EventStart": 8, "Request": 9, "Applied": 10, "Finish": 11, "AllDay": 12, "OfflineCache": 13, "RingNow": 14
+      "EventStart": 8, "Request": 9, "Applied": 10, "Finish": 11, "AllDay": 12, "OfflineCache": 13, "RingNow": 14, "EventEnd": 15
     },
     "resources": {
       "media": [

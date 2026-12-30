@@ -20,6 +20,10 @@ class ReminderWindowTest {
         assertEquals(listOf(cutoff), ReminderWindow.deadlines(listOf(cutoff - 1, cutoff), now, cutoff))
     }
 
+    @Test fun delayedSignalCannotReviveAnOlderReminder() {
+        assertEquals(emptyList<Long>(), ReminderWindow.deadlines(listOf(now - 2, now - 1), now, now, now - 2))
+    }
+
     @Test fun excludesRemindersOutsideWindow() {
         assertEquals(emptyList<Long>(), ReminderWindow.deadlines(listOf(cutoff - 1, horizon + 1), now, cutoff))
     }

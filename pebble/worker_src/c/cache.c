@@ -14,9 +14,9 @@ static void scan(void *unused) {
   uint32_t retired = floor;
   bool launch = false;
   for (int i = 0; i < ROWS; i++) {
-    Reminder row;
-    if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) != sizeof(row) ||
-        !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
+    Reminder row = {0};
+    if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) < (int)(sizeof(row) - sizeof(row.end)) ||
+        (row.end && now >= row.end) || !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
     if (row.deadline <= now) {
       if (connected) {
         if (row.deadline > retired) retired = row.deadline;
