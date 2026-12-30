@@ -49,4 +49,4 @@ if ! grep -Fxq OP_SERVICE_ACCOUNT_TOKEN <<< "$secrets"; then
   echo 'Paste the read-only 1Password service-account token at the GitHub CLI prompt.' >&2
   gh secret set OP_SERVICE_ACCOUNT_TOKEN --env release --repo "$repo"
 fi
-printf 'Attach %s as release.p12 to “Calendar Alarm signing” in the “Calendar Alarm Releases” vault.\n' "$keystore"
+printf 'Attach %s as release.p12 to “ANDROID_SIGNING” in the “Calendar Alarm Releases” vault.\n' "$keystore"

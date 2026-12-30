@@ -47,7 +47,7 @@ jobs:
           umask 077
           export CALENDAR_ALARM_KEYSTORE="$RUNNER_TEMP/release.p12"
           trap 'rm -f "$CALENDAR_ALARM_KEYSTORE"' EXIT
-          item='op://Calendar Alarm Releases/Calendar Alarm signing'
+          item='op://Calendar Alarm Releases/ANDROID_SIGNING'
           op read --out-file "$CALENDAR_ALARM_KEYSTORE" "$item/release.p12"
           CALENDAR_ALARM_STORE_PASSWORD=$(op read "$item/password")
           unset OP_SERVICE_ACCOUNT_TOKEN
