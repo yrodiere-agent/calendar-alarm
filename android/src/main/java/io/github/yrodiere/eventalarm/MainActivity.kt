@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var exemptionButton: MaterialButton
     private var promptedThisVisit = false
     private var requestingExemption = false
+    private var renderedWithCalendarAccess = false
     private val exemptionRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         requestingExemption = false
         updateBatteryStatus()
@@ -75,10 +76,22 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (renderedWithCalendarAccess != hasCalendarAccess()) {
+            render()
+            SyncJob.enable(this)
+        }
         updateBatteryStatus()
         if (!promptedThisVisit) {
             promptedThisVisit = true
             requestExemption()
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!requestingExemption && !hasCalendarAccess() && !settings.getBoolean("askedForCalendar", false)) {
+            settings.edit().putBoolean("askedForCalendar", true).apply()
+            requestPermissions(arrayOf(READ_CALENDAR), 1)
         }
     }
 
@@ -266,6 +279,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
+        renderedWithCalendarAccess = hasCalendarAccess()
         syncStatus = null
         form.removeAllViews()
         when (page) {
@@ -313,8 +327,12 @@ class MainActivity : AppCompatActivity() {
     private fun hasCalendarAccess() = checkSelfPermission(READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
     private fun permissionButton() {
+        label(form, "Calendar access lets Event Alarm read your reminders. You can enable Calendar under Permissions in the phone’s app settings.",
+            MaterialR.style.TextAppearance_Material3_BodyMedium)
         form.addView(button("Allow calendar access", MaterialR.attr.materialButtonOutlinedStyle) {
-            requestPermissions(arrayOf(READ_CALENDAR), 1)
+            if (settings.getBoolean("calendarDenied", false) && !shouldShowRequestPermissionRationale(READ_CALENDAR)) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            } else requestPermissions(arrayOf(READ_CALENDAR), 1)
         })
     }
 
@@ -330,6 +348,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 1) settings.edit().putBoolean("calendarDenied", !hasCalendarAccess()).apply()
         render()
         SyncJob.enable(this)
     }
