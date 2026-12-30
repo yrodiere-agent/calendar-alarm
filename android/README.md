@@ -2,6 +2,8 @@
 
 Event Alarm reads the Android calendar provider and sends upcoming reminders to the C watchapp. Install the matching PBW through the official Pebble Android app, install the companion APK, then open Event Alarm Companion for Pebble on the phone and grant calendar access. During PBW installation, allow “Exchange messages with io.github.yrodiere.eventalarm”. The companion shows sync status and settings for visible calendars, attendance, availability, all-day or timed events, and alarm intervals. Google or Outlook events must be present in Android’s calendar provider.
 
+On foreground launch, Android asks whether to exempt the companion from battery optimization. Settings shows the current status and lets you request the exemption again if you decline. This helps the companion sync calendar edits while the phone is idle.
+
 The companion requires Android 15 (API 35) or later and targets Android 17 (API 37).
 
 ## Build and install a development pair

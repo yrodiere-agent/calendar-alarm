@@ -1,6 +1,12 @@
 package io.github.yrodiere.eventalarm
 
 import android.Manifest.permission.READ_CALENDAR
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.DialogInterface
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -38,8 +44,48 @@ class MainActivity : AppCompatActivity() {
     private lateinit var testResult: TextView
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> showStatus() }
 
+    private lateinit var batteryStatus: TextView
+    private lateinit var exemptionButton: MaterialButton
+    private var promptedThisVisit = false
+    private var requestingExemption = false
+    private val exemptionRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        requestingExemption = false
+        updateBatteryStatus()
+    }
+
+    private fun isExempt() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    private fun requestExemption() {
+        if (isExempt() || requestingExemption) return
+        requestingExemption = true
+        try {
+            exemptionRequest.launch(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
+        } catch (_: ActivityNotFoundException) {
+            requestingExemption = false
+            Toast.makeText(this, R.string.battery_request_unavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun updateBatteryStatus() {
+        if (page != Page.SETTINGS) return
+        val exempt = isExempt()
+        batteryStatus.setText(if (exempt) R.string.battery_exempt else R.string.battery_not_exempt)
+        exemptionButton.visibility = if (exempt) View.GONE else View.VISIBLE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateBatteryStatus()
+        if (!promptedThisVisit) {
+            promptedThisVisit = true
+            requestExemption()
+        }
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        promptedThisVisit = state?.getBoolean("promptedThisVisit") == true
+        requestingExemption = state?.getBoolean("requestingExemption") == true
         val scroll = ScrollView(this)
         form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -80,6 +126,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
+        state.putBoolean("promptedThisVisit", promptedThisVisit)
+        state.putBoolean("requestingExemption", requestingExemption)
         state.putString("page", page.name)
     }
 
@@ -100,6 +148,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        if (!requestingExemption && !isChangingConfigurations) promptedThisVisit = false
         status.unregisterOnSharedPreferenceChangeListener(listener)
         super.onStop()
     }
@@ -236,6 +285,12 @@ class MainActivity : AppCompatActivity() {
         testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
         testResult.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         showStatus()
+        heading(getString(R.string.battery_heading))
+        batteryStatus = label(form, "", MaterialR.style.TextAppearance_Material3_BodyLarge)
+        supportingText(form, R.string.battery_summary)
+        exemptionButton = button(getString(R.string.battery_request), MaterialR.attr.materialButtonOutlinedStyle) { requestExemption() }
+        form.addView(exemptionButton)
+        updateBatteryStatus()
         if (!hasCalendarAccess()) {
             message.visibility = View.GONE
             permissionButton()

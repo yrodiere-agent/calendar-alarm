@@ -14,7 +14,7 @@ The firmware alarm service adjusts its timer when the next alarm changes and sch
 
 Proposed design: persist upcoming reminder deadlines and snoozes on the watch, arm a public Wakeup for the earliest deadline, deliver the armed reminder on wakeup, then arm the next deadline. This avoids exhausting the eight-wakeup quota and can deliver cached alarms while disconnected. The SDK also documents a one-minute scheduling conflict window, so closely spaced deadlines need an explicit delivery policy. [Wakeup API](https://developer.repebble.com/docs/c/Foundation/Wakeup/).
 
-For the first end-to-end test, open the installed watchapp while the companion and Pebble are connected. Use PebbleKit Classic and AppMessage to send a schedule revision with a reminder identity, event title and absolute trigger time for each entry. The watch acknowledges the revision after storing it and arming its wakeup. That acknowledgment distinguishes successful scheduling from a phone-side send. As time passes, refill the upcoming schedule even when the calendar has no new edits.
+Use PebbleKit 2 and AppMessage to send changes to the watchapp's private schedule. The official Calendar plugin refreshes on the phone and native Timeline can sync pins and reminders without opening a watchapp. Native Timeline presents a firmware reminder. Keep the watchapp’s own wakeup and acknowledgement path for persistent vibration, configurable snoozes and dismissal. A future background transport must preserve those behaviors. [Paired-emulator observations](verification-2026-12-30.md)
 
 Use Android calendar change notifications to trigger a fresh query. Evaluate a [content URI-triggered job](https://developer.android.com/reference/android/app/job/JobInfo.TriggerContentUri) for changes while the companion process is absent. Reconcile on reconnect and use periodic phone work as a fallback. Android may defer background jobs. Measure edit-to-watch latency on a locked phone, including reminder-only edits and deletions. Query far enough back to cover the configured catch-up window and reconcile with persisted handled reminders before ringing.
 
@@ -65,3 +65,10 @@ Verify with a connected watch showing its watchface and the phone in deep Doze. 
 Use the SDK action bar for the Up and Down icons. Reserve `ACTION_BAR_WIDTH` for the current model, put “All day” before the date, and measure the title against the available text frame before falling back to the smaller bold font. The ring screen keeps its own text layers for the event and subsequent reminder times. [SDK ActionBarLayer](https://developer.repebble.com/docs/c/User_Interface/Layers/ActionBarLayer/)
 
 See the [paired-emulator verification report](verification-2026-12-30.md) for action-bar layouts, calendar edits in deep idle, and native Timeline delivery while the watchface remains visible.
+
+
+## Companion battery exemption for CORE-012
+
+Ask Android for the companion package’s exemption using `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` when the activity enters the foreground. Read `PowerManager.isIgnoringBatteryOptimizations` on return to the activity and when displaying Settings. The system owns the decision. Keep the automatic prompt to one per foreground visit, including across rotation and return from the prompt. After denial, leave the retry action available.
+
+Assume the official Pebble app manages its own exemption. In the paired emulator, exempting the companion allowed its calendar job to run during forced deep idle. The watch acknowledged the edited reminder during idle when both apps were exempt. CORE-010 remains a separate, deferred delivery path. [Battery-exemption controls](verification-2026-12-30.md#battery-exemption-controls)

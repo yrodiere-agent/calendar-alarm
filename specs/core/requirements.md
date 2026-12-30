@@ -79,3 +79,7 @@ When Android signals that a calendar reminder is due and advance sync missed it,
 ## CORE-011 Supported devices
 
 Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later models once their SDK target is available and verified. The Android companion requires Android 15 (API 35) or later. Its launcher label and screen title both read “Event Alarm Companion for Pebble”.
+
+## CORE-012 Companion battery exemption
+
+On foreground launch, request Android’s battery optimization exemption for the companion if it lacks it. Declining keeps the app usable. Settings shows the current exemption status independently of calendar permission and offers a retry button while the companion is not exempt.
