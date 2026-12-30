@@ -298,7 +298,29 @@ static uint32_t integer(DictionaryIterator *d, uint32_t key) {
   return t && t->type == TUPLE_UINT && t->length == 4 ? t->value->uint32 : 0;
 }
 
-static void acknowledge_request(uint32_t request) {
+// One version byte, then little-endian occurrence, reminder and event start,
+// an all-day flag and a NUL-terminated UTF-8 title for each cached reminder.
+enum { AGENDA_BYTES = 1 + ROWS * (13 + sizeof(rows[0].title)) };
+
+static void write_agenda(DictionaryIterator *reply, uint32_t now) {
+  static uint8_t bytes[AGENDA_BYTES];
+  uint8_t *next = bytes;
+  *next++ = 1;
+  for (int i = 0; i < ROWS; i++) {
+    const Reminder *row = &rows[i];
+    if (row->state != OFFLINE_CACHE || row->deadline <= now) continue;
+    const uint32_t fields[] = { row->occurrence, row->deadline, row->start };
+    memcpy(next, fields, sizeof(fields));
+    next += sizeof(fields);
+    *next++ = row->all_day != 0;
+    size_t length = strlen(row->title) + 1;
+    memcpy(next, row->title, length);
+    next += length;
+  }
+  dict_write_data(reply, MESSAGE_KEY_Agenda, bytes, next - bytes);
+}
+
+static void acknowledge_request(uint32_t request, bool include_agenda) {
   if (!request) return;
   DictionaryIterator *reply;
   if (app_message_outbox_begin(&reply) == APP_MSG_OK) {
@@ -306,12 +328,13 @@ static void acknowledge_request(uint32_t request) {
     dict_write_uint32(reply, MESSAGE_KEY_CacheRevision, persist_read_int(CACHE_REVISION_KEY));
     dict_write_uint32(reply, MESSAGE_KEY_CacheCapacity, cache_capacity(rows, time(NULL)));
     if (installation) dict_write_uint32(reply, MESSAGE_KEY_Installation, installation);
+    if (include_agenda) write_agenda(reply, time(NULL));
     app_message_outbox_send();
   }
 }
 
 static void acknowledge(DictionaryIterator *d) {
-  acknowledge_request(integer(d, MESSAGE_KEY_Request));
+  acknowledge_request(integer(d, MESSAGE_KEY_Request), integer(d, MESSAGE_KEY_Finish) != 0);
 }
 
 static void notify_worker(void) {
@@ -330,7 +353,7 @@ static void worker_message(uint16_t type, AppWorkerMessage *message) {
     reconcile(false);
   }
   if (type == CACHE_ACCEPTED && request && request == cache_request) {
-    acknowledge_request(request);
+    acknowledge_request(request, false);
     cache_request = 0;
   }
 }
@@ -488,7 +511,7 @@ int main(void) {
   tick_timer_service_subscribe(SECOND_UNIT, tick);
   app_worker_message_subscribe(worker_message);
   app_message_register_inbox_received(receive);
-  app_message_open(192, 64);
+  app_message_open(192, 64 + AGENDA_BYTES);
   if (reconcile(false)) {
     window_stack_push(window, true);
     app_event_loop();

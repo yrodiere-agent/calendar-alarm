@@ -96,3 +96,5 @@ For CORE-003 and CORE-010, archive a handled occurrence’s latest deadline befo
 Retry an unacknowledged live delivery with the original firing deadline and occurrence identity. Re-read eligibility on every attempt. The watch suppresses duplicates when a reply was lost. Routine reconciliation still cannot launch a previously cached reminder solely because its deadline has passed.
 
 PebbleKit does not expose a closed watchapp’s installation identity. Keep its saved receipts but display them as awaiting confirmation after its session closes. A new handshake restores the labels for an unchanged installation or clears the old receipts after a reinstall.
+
+CORE-018 attaches the cache snapshot to the existing end-of-sync acknowledgement. PebbleKit JS replaces the plugin’s shared local storage in one write, including for an empty cache. Keeping every cached deadline lets the source advance across repeated reminders and promote later occurrences while the watchapp is closed.

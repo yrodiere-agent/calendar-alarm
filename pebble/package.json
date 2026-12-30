@@ -1,7 +1,7 @@
 {
   "name": "calendar-alarm",
   "author": "yrodiere",
-  "description": "Persistent calendar alarms for Android 15 or later and Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. iPhone and older Pebbles are unsupported. This is a hobby project with no support service. If you need a fix, contributions are welcome. Reviews may take time.",
+  "description": "Persistent calendar alarms and a watchface plugin for the next five reminder-bearing events. For Android 15 or later and Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. iPhone and older Pebbles are unsupported. This is a hobby project with no support service. If you need a fix, contributions are welcome. Reviews may take time.",
   "version": "0.0.0",
   "keywords": ["pebble-app"],
   "license": "Apache-2.0",
@@ -18,6 +18,16 @@
       "gabbro"
     ],
     "companionApp": {"android": {"apps": [{"package": "io.github.yrodiere.calendaralarm"}]}},
+    "plugin": {
+      "description": "Upcoming calendar events with reminders",
+      "script": "agenda.js",
+      "sources": [{
+        "category": "calendar_alarm", "items": ["event"],
+        "callerPermissions": ["Calendar"],
+        "properties": {"title": ["longText"], "start": ["shortText", "timestamp"], "reminder": ["shortText", "timestamp"]},
+        "supportsMultiple": true, "suggestedRefreshIntervalSec": 60
+      }]
+    },
     "watchapp": {
       "watchface": false
     },
@@ -25,7 +35,7 @@
     "messageKeys": {
       "Version": 0, "Occurrence": 1, "Deadline": 2, "Title": 3, "Cancel": 4,
       "SnoozeSeconds": 5, "TimeoutSeconds": 6, "CatchupSeconds": 7,
-      "EventStart": 8, "Request": 9, "Applied": 10, "Finish": 11, "AllDay": 12, "OfflineCache": 13, "RingNow": 14, "EventEnd": 15, "CacheCapacity": 16, "Installation": 17, "Color": 18, "BacklightSeconds": 19, "VibrationPattern": 20, "CacheRevision": 21
+      "EventStart": 8, "Request": 9, "Applied": 10, "Finish": 11, "AllDay": 12, "OfflineCache": 13, "RingNow": 14, "EventEnd": 15, "CacheCapacity": 16, "Installation": 17, "Color": 18, "BacklightSeconds": 19, "VibrationPattern": 20, "CacheRevision": 21, "Agenda": 22
     },
     "resources": {
       "media": [

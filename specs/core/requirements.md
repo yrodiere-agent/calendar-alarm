@@ -101,3 +101,7 @@ Let users select triple pulse (default), short pulse, double pulse, long pulse, 
 ## CORE-017 App metadata and developer attribution
 
 Use the project’s approved app names and developer attribution in the Pebble and Android packages and their distribution listings. Verify the developer name shown by the official Pebble app after sideloading the PBW. Credit yrodiere. The public description must explain device compatibility and the hobby project’s support and contribution policy.
+
+## CORE-018 Upcoming events plugin
+
+Expose up to five distinct events from the watch’s synchronized reminder cache through the bundled Pebble plugin. Rank each occurrence by its earliest remaining future calendar reminder, breaking ties by occurrence ID. As deadlines pass, advance through the cached reminders. Honor the companion’s calendar selection and filters through its existing sync, with no agenda-specific setup or additional companion messages. Offer the title, next reminder time and available event start time. Support HH:MM text in Blockface favorite sources and require caller calendar permission.
