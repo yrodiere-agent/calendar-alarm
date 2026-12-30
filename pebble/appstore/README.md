@@ -1,6 +1,6 @@
 # Publish Calendar Alarm to the Pebble Appstore
 
-Use the same PBW that GitHub released alongside the signed Android companion. Obtainium reads the APK from that GitHub release. After a successful tagged release, the **Publish to Pebble Appstore** workflow downloads that run’s PBW and calls `pebble publish --non-interactive --is-published`. It reads the version from the bundle and uses the committed listing text and screenshots. Those screenshots replace the listing’s screenshot set on updates.
+Use the same PBW that GitHub released alongside the signed Android companion. Obtainium reads the APK from that GitHub release. After a successful tagged release, the **Publish to Pebble Appstore** workflow downloads that run’s PBW and calls `pebble publish --non-interactive --is-published`. It reads the version from the bundle and submits the matching GitHub release notes as the Pebble changelog. If those notes are empty, add them to the tagged GitHub release and rerun the store job. The workflow uses the committed listing text and screenshots. Those screenshots replace the listing’s screenshot set on updates.
 
 ### One-time setup
 
