@@ -65,8 +65,34 @@ class CalendarIntegrationTest {
                 assertEquals(listOf(account to start - 600), schedule(start + 599))
                 assertTrue(schedule(start + 600).isEmpty())
                 assertTrue(schedule(start + 601).isEmpty())
+                val days = 45L
+                val distant = start + days * 86400
+                resolver.update(alert, ContentValues().apply {
+                    put(Events.DTSTART, distant * 1000)
+                    put(Events.DTEND, (distant + 600) * 1000)
+                }, null, null)
+                resolver.update(reminder, ContentValues().apply { put(Reminders.MINUTES, days * 1440) }, null, null)
+                assertEquals(listOf(account to start), schedule())
                 resolver.update(alert, ContentValues().apply { put(Events.STATUS, Events.STATUS_CANCELED) }, null, null)
                 assertTrue(schedule().isEmpty())
+
+                val series = requireNotNull(resolver.insert(Events.CONTENT_URI, ContentValues().apply {
+                    put(Events.CALENDAR_ID, ContentUris.parseId(calendar))
+                    put(Events.TITLE, account)
+                    put(Events.DTSTART, start * 1000)
+                    put(Events.DURATION, "PT10M")
+                    put(Events.EVENT_TIMEZONE, "UTC")
+                    put(Events.RRULE, "FREQ=DAILY;COUNT=205")
+                }))
+                resolver.insert(Reminders.CONTENT_URI, ContentValues().apply {
+                    put(Reminders.EVENT_ID, ContentUris.parseId(series))
+                    put(Reminders.MINUTES, 5)
+                    put(Reminders.METHOD, Reminders.METHOD_ALERT)
+                })
+                val scanned = schedule()
+                assertEquals(200, scanned.size)
+                assertEquals(start - 300, scanned.first().second)
+                assertEquals(start - 300 + 199 * 86400L, scanned.last().second)
             } finally {
                 resolver.delete(ContentUris.withAppendedId(calendarUri, ContentUris.parseId(calendar)), null, null)
             }

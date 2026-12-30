@@ -114,7 +114,7 @@ class SyncJob : JobService() {
     private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
         val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
-            CalendarReader(this).read(now, firing, now + Duration.ofDays(31).seconds) else emptyMap()
+            CalendarReader(this).read(now, firing) else emptyMap()
         val delivered = getSharedPreferences("delivered", 0)
         // Keep ring history even if filters change or a zero catch-up window stops
         // returning the row between the exact alarm and a second provider signal.

@@ -1,6 +1,7 @@
 package io.github.yrodiere.calendaralarm
 
 import android.content.ContentUris
+import android.database.Cursor
 import android.content.Context
 import android.net.Uri
 import java.time.Duration
@@ -12,14 +13,17 @@ import java.time.ZoneOffset
 
 internal class CalendarReader(private val context: Context) {
     private companion object {
-        val INSTANCE_LOOKAHEAD: Duration = Duration.ofDays(31)
+        const val MAX_OCCURRENCES = 200
+        const val LAST_WATCH_SECOND = 0xffffffffL
+        val VISIBLE_ALARMS = "${Events.VISIBLE}=1 AND ${Events.HAS_ALARM}=1 AND " +
+            "(${Events.STATUS} IS NULL OR ${Events.STATUS}!=${Events.STATUS_CANCELED})"
     }
 
     private val preferences = context.getSharedPreferences("settings", 0)
     private val ids = context.getSharedPreferences("occurrences", 0)
 
-    private fun query(uri: Uri, columns: Array<String>, where: String, vararg args: String) =
-        checkNotNull(context.contentResolver.query(uri, columns, where, args, null)) {
+    private fun query(uri: Uri, columns: Array<String>, where: String, vararg args: String, order: String? = null) =
+        checkNotNull(context.contentResolver.query(uri, columns, where, args, order)) {
             "Calendar provider unavailable"
         }
 
@@ -73,54 +77,78 @@ internal class CalendarReader(private val context: Context) {
         }
     }
 
-    fun read(now: Long, firing: Long = 0, horizon: Long = now + Duration.ofDays(1).seconds): Map<String, String> = buildMap {
+    fun read(now: Long, firing: Long = 0): Map<String, String> = buildMap {
         val cutoff = now - AlarmInterval.CATCHUP.secondsIn(preferences)
-        val uri = Instances.CONTENT_URI.buildUpon()
-        // Provider all-day bounds are UTC dates. Their local end may be on the next UTC day.
-        val from = if (firing in 1..now) minOf(cutoff, firing) else cutoff
-        ContentUris.appendId(uri, Instant.ofEpochSecond(from).minus(Duration.ofDays(1)).toEpochMilli())
-        ContentUris.appendId(uri, Instant.ofEpochSecond(now).plus(INSTANCE_LOOKAHEAD).toEpochMilli())
+        // All-day dates are UTC midnight in the provider and local dates on the watch.
+        var from = Instant.ofEpochSecond(now).minus(Duration.ofDays(1)).toEpochMilli()
+        val last = LAST_WATCH_SECOND * 1000
+        var firstPage = true
+        var remaining = MAX_OCCURRENCES
         val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.DISPLAY_COLOR, Instances.CALENDAR_ID,
             Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
             Instances.OWNER_ACCOUNT, Instances.RRULE, Instances.RDATE, Instances.ORIGINAL_ID,
             Instances.ORIGINAL_INSTANCE_TIME, Instances.ORGANIZER)
-        query(uri.build(), columns, "${Instances.VISIBLE}=1 AND ${Instances.HAS_ALARM}=1 AND " +
-            "(${Instances.STATUS} IS NULL OR ${Instances.STATUS}!=?)", Events.STATUS_CANCELED.toString()).use { c ->
-            while (c.moveToNext()) {
-                val event = c.long(Instances.EVENT_ID)
-                val start = Instant.ofEpochMilli(c.long(Instances.BEGIN)).epochSecond
-                val allDay = c.int(Instances.ALL_DAY) != 0
-                val end = Instant.ofEpochMilli(c.long(Instances.END))
-                val localEnd = if (allDay) end.atZone(ZoneOffset.UTC).toLocalDate()
-                    .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else end.epochSecond
-                if (now >= localEnd) continue
-                val availability = if (c.missing(Instances.AVAILABILITY)) Availability.UNKNOWN else when (c.int(Instances.AVAILABILITY)) {
-                    Events.AVAILABILITY_BUSY -> Availability.BUSY
-                    Events.AVAILABILITY_FREE -> Availability.FREE
-                    Events.AVAILABILITY_TENTATIVE -> Availability.TENTATIVE
-                    else -> Availability.UNKNOWN
-                }
-                if (!included("calendar", c.text(Instances.CALENDAR_ID)) || !included("duration", (if (allDay) EventLength.ALL_DAY else EventLength.TIMED).key) ||
-                    !included("availability", availability.key) ||
-                    !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) continue
-                val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
-                    .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else start
-                val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff, firing, horizon)
-                if (deadlines.isEmpty()) continue
-                val series = if (c.missing(Instances.ORIGINAL_ID)) event else c.long(Instances.ORIGINAL_ID)
-                val instance = when {
-                    !c.missing(Instances.ORIGINAL_INSTANCE_TIME) -> c.long(Instances.ORIGINAL_INSTANCE_TIME)
-                    !c.missing(Instances.RRULE) || !c.missing(Instances.RDATE) -> c.long(Instances.BEGIN)
-                    else -> 0L
-                }
-                val id = occurrence("$series:$instance")
-                for (due in deadlines) {
-                    val row = JSONObject().put("id", id).put("due", due).put("start", start).put("end", localEnd)
-                        .put("title", WatchProtocol.title(c.text(Instances.TITLE))).put("allDay", allDay)
-                    if (!c.missing(Instances.DISPLAY_COLOR)) row.put("color", c.int(Instances.DISPLAY_COLOR).toLong() and 0xffffffL)
-                    put("$id:$due", row.toString())
+        while (remaining > 0 && from <= last) {
+            // Jump empty gaps without expanding every intervening recurrence in the provider.
+            val relevant = "$VISIBLE_ALARMS AND (dtstart>=? OR dtend>=? OR lastDate>=? OR " +
+                "(lastDate IS NULL AND (rrule IS NOT NULL OR rdate IS NOT NULL)))"
+            val at = from.toString()
+            val earliest = query(Events.CONTENT_URI, arrayOf(Events.DTSTART), relevant, at, at, at,
+                order = Events.DTSTART).use { if (it.moveToFirst()) it.getLong(0) else null } ?: break
+            val start = maxOf(from, earliest)
+            if (start > last) break
+            val end = minOf(last, start + Duration.ofDays(14).toMillis() - 1)
+            val uri = Instances.CONTENT_URI.buildUpon()
+            ContentUris.appendId(uri, start)
+            ContentUris.appendId(uri, end)
+            // Instances includes overlaps. Only the first page should admit an earlier start.
+            val selection = if (firstPage) VISIBLE_ALARMS else "$VISIBLE_ALARMS AND begin>=?"
+            val args = if (firstPage) emptyArray() else arrayOf(start.toString())
+            query(uri.build(), columns, selection, *args, order = "begin, event_id").use { c ->
+                while (remaining > 0 && c.moveToNext()) {
+                    if (readOccurrence(c, now, cutoff, firing, this)) remaining--
                 }
             }
+            firstPage = false
+            from = end + 1
         }
+    }
+
+    private fun readOccurrence(c: Cursor, now: Long, cutoff: Long, firing: Long,
+                               rows: MutableMap<String, String>): Boolean {
+        val event = c.long(Instances.EVENT_ID)
+        val start = Instant.ofEpochMilli(c.long(Instances.BEGIN)).epochSecond
+        val allDay = c.int(Instances.ALL_DAY) != 0
+        val end = Instant.ofEpochMilli(c.long(Instances.END))
+        val localEnd = if (allDay) end.atZone(ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else end.epochSecond
+        if (now >= localEnd) return false
+        val availability = if (c.missing(Instances.AVAILABILITY)) Availability.UNKNOWN else when (c.int(Instances.AVAILABILITY)) {
+            Events.AVAILABILITY_BUSY -> Availability.BUSY
+            Events.AVAILABILITY_FREE -> Availability.FREE
+            Events.AVAILABILITY_TENTATIVE -> Availability.TENTATIVE
+            else -> Availability.UNKNOWN
+        }
+        if (!included("calendar", c.text(Instances.CALENDAR_ID)) || !included("duration", (if (allDay) EventLength.ALL_DAY else EventLength.TIMED).key) ||
+            !included("availability", availability.key) ||
+            !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) return true
+        val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else start
+        val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff, firing, LAST_WATCH_SECOND)
+        if (deadlines.isEmpty()) return true
+        val series = if (c.missing(Instances.ORIGINAL_ID)) event else c.long(Instances.ORIGINAL_ID)
+        val instance = when {
+            !c.missing(Instances.ORIGINAL_INSTANCE_TIME) -> c.long(Instances.ORIGINAL_INSTANCE_TIME)
+            !c.missing(Instances.RRULE) || !c.missing(Instances.RDATE) -> c.long(Instances.BEGIN)
+            else -> 0L
+        }
+        val id = occurrence("$series:$instance")
+        for (due in deadlines) {
+            val row = JSONObject().put("id", id).put("due", due).put("start", start).put("end", localEnd)
+                .put("title", WatchProtocol.title(c.text(Instances.TITLE))).put("allDay", allDay)
+            if (!c.missing(Instances.DISPLAY_COLOR)) row.put("color", c.int(Instances.DISPLAY_COLOR).toLong() and 0xffffffL)
+            rows["$id:$due"] = row.toString()
+        }
+        return true
     }
 }
