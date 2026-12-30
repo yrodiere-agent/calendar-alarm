@@ -15,7 +15,7 @@ Calendar Alarm is a Pebble watchapp for persistent, vibrating calendar reminders
 
 After a normal companion sync, select **calendar_alarm/event** in the Pebble mobile app’s favorite plugin sources. Choose the first through fifth occurrence, then **reminder** or **start**, and assign that favorite to a Blockface complication. Allow the watchface calendar access when prompted. Times use local 24-hour HH:MM. **title** is available to faces that display text.
 
-The source lists up to five distinct events by their next future reminder and advances through the synchronized cache as deadlines pass. The companion’s existing filters, one-day offline horizon and available watch capacity determine which reminders are present. Calendar edits appear after a completed sync. An empty cache gives an empty list.
+Only events starting in the next 24 hours appear. Events are ordered by their next reminder. After the last reminder rings or is dismissed, its event keeps that reminder’s place until the event starts. The **start** field stays available and **reminder** becomes empty. Each completed sync replaces the agenda from the companion’s filtered calendar scan, including edits and cancellations. Between syncs, the plugin advances through the events already received.
 
 ## Install from a release
 

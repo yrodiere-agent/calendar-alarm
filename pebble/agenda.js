@@ -11,29 +11,26 @@ Pebble.registerSourceHandler((request, respond) => {
     if (request.category !== "calendar_alarm" || request.item !== "event") {
         return respond.error("INVALID_REQUEST");
     }
-    const now = Date.now();
-    const rows = JSON.parse(localStorage.getItem("reminderCache") || "[]")
-        .filter(row => row.reminder * 1000 > now)
-        .sort((a, b) => a.reminder - b.reminder || a.id - b.id);
-    const seen = new Set();
-    const instances = [];
-    for (const row of rows) {
-        if (seen.has(row.id)) continue;
-        seen.add(row.id);
-        const properties = {
-            title: { longText: { text: row.title } },
-            reminder: timeProperty(row.reminder)
-        };
-        if (row.start) {
-            // Android represents an all-day event date as midnight UTC.
-            const date = new Date(row.start * 1000);
-            const start = row.allDay ? new Date(date.getUTCFullYear(), date.getUTCMonth(),
-                date.getUTCDate()).getTime() / 1000 : row.start;
-            properties.start = timeProperty(start);
+    const now = Date.now() / 1000;
+    const day = 86400;
+    let refresh = now + 60;
+    const eligible = [];
+    for (const event of JSON.parse(localStorage.getItem("calendarAgenda") || "[]")) {
+        if (event.start <= now) continue;
+        if (event.start > now + day) {
+            refresh = Math.min(refresh, event.start - day);
+            continue;
         }
-        instances.push({ instanceId: String(row.id), properties });
-        if (instances.length >= Math.min(5, request.limit || 5)) break;
+        const next = event.reminders.find(at => at > now);
+        const rank = next || event.reminders[event.reminders.length - 1];
+        refresh = Math.min(refresh, event.start, next || event.start);
+        eligible.push({ event, next, rank });
     }
-    const refresh = now + 60000;
-    respond.data({ validUntilMs: rows.length ? Math.min(refresh, rows[0].reminder * 1000) : refresh, instances });
+    eligible.sort((a, b) => a.rank - b.rank || a.event.id - b.event.id);
+    const instances = eligible.slice(0, Math.min(5, request.limit || 5)).map(({ event, next }) => {
+        const properties = { title: { longText: { text: event.title } }, start: timeProperty(event.start) };
+        if (next) properties.reminder = timeProperty(next);
+        return { instanceId: String(event.id), properties };
+    });
+    respond.data({ validUntilMs: refresh * 1000, instances });
 });

@@ -19,6 +19,7 @@ internal class CalendarReader(private val context: Context) {
             "(${Events.STATUS} IS NULL OR ${Events.STATUS}!=${Events.STATUS_CANCELED})"
     }
 
+    val agenda = mutableMapOf<Long, AgendaEvent>()
     val calendarByOccurrence = mutableMapOf<Long, String>()
 
     private val preferences = context.getSharedPreferences("settings", 0)
@@ -80,6 +81,7 @@ internal class CalendarReader(private val context: Context) {
     }
 
     fun read(now: Long, firing: Long = 0): Map<String, String> = buildMap {
+        agenda.clear()
         val cutoff = now - AlarmInterval.CATCHUP.secondsIn(preferences)
         // All-day dates are UTC midnight in the provider and local dates on the watch.
         var from = Instant.ofEpochSecond(now).minus(Duration.ofDays(1)).toEpochMilli()
@@ -141,8 +143,10 @@ internal class CalendarReader(private val context: Context) {
             !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) return true
         val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
             .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else start
-        val deadlines = ReminderWindow.deadlines(triggers(event, start, localStart), now, cutoff, firing, LAST_WATCH_SECOND)
-        if (deadlines.isEmpty()) return true
+        val triggers = triggers(event, start, localStart).filter { it in 1..LAST_WATCH_SECOND }.distinct().sorted()
+        val deadlines = ReminderWindow.deadlines(triggers, now, cutoff, firing, LAST_WATCH_SECOND)
+        val forAgenda = localStart in (now + 1)..LAST_WATCH_SECOND && triggers.isNotEmpty()
+        if (deadlines.isEmpty() && !forAgenda) return true
         val series = if (c.missing(Instances.ORIGINAL_ID)) event else c.long(Instances.ORIGINAL_ID)
         val instance = when {
             !c.missing(Instances.ORIGINAL_INSTANCE_TIME) -> c.long(Instances.ORIGINAL_INSTANCE_TIME)
@@ -150,6 +154,11 @@ internal class CalendarReader(private val context: Context) {
             else -> 0L
         }
         val id = occurrence("$series:$instance")
+        val title = WatchProtocol.title(c.text(Instances.TITLE)).replace('\u0000', ' ')
+        if (forAgenda) {
+            val upcoming = triggers.filter { it > now }
+            agenda[id] = AgendaEvent(id, localStart, title, upcoming.ifEmpty { listOf(triggers.last()) })
+        }
         val calendar = c.text(Instances.CALENDAR_DISPLAY_NAME)
         if (!calendar.isNullOrBlank()) calendarByOccurrence[id] = calendar
         for (due in deadlines) {
