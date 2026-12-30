@@ -2,6 +2,7 @@ package io.github.yrodiere.eventalarm
 
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.WRITE_CALENDAR
+import android.app.AlarmManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.CalendarContract
@@ -69,6 +70,20 @@ class CalendarIntegrationTest {
         } finally {
             instrumentation.uiAutomation.dropShellPermissionIdentity()
         }
+    }
+
+    @Test fun nextPhoneAlarmCanBeMovedAndCancelled() {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val now = System.currentTimeMillis() / 1000
+        try {
+            for (deadline in listOf(now + 90, now + 45)) {
+                DeadlineReceiver.schedule(context, deadline)
+                assertEquals(deadline * 1000, alarms.nextAlarmClock.triggerTime)
+            }
+        } finally {
+            DeadlineReceiver.schedule(context, null)
+        }
+        assertNotEquals((now + 45) * 1000, alarms.nextAlarmClock?.triggerTime)
     }
 
     @Test fun reminderMatchesWatchFixture() {

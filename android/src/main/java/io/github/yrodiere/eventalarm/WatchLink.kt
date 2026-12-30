@@ -80,14 +80,15 @@ internal class WatchLink(context: Context) : AutoCloseable {
     }
 
     // SyncJob serializes calls on its interruptible background executor.
-    fun open() = runBlocking {
+    fun open(allowLaunch: Boolean): Boolean = runBlocking {
         check(PHONE in picker.getAllEligibleApps()) { "Install the Pebble mobile app" }
         withTimeout(selectionTimeout) { picker.selectApp(PHONE) }
-        if (exchange(emptyMap())) return@runBlocking
+        if (exchange(emptyMap())) return@runBlocking true
+        if (!allowLaunch) return@runBlocking false
         withTimeout(transmissionTimeout) { sender.startAppOnTheWatch(APP) }
         repeat(LAUNCH_ATTEMPTS) {
             delay(launchPollInterval)
-            if (exchange(emptyMap())) return@runBlocking
+            if (exchange(emptyMap())) return@runBlocking true
         }
         error("Waiting for Event Alarm to open on the watch")
     }

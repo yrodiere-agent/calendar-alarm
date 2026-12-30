@@ -34,7 +34,7 @@ On late discovery, reconciliation or watch startup, consider only the latest sch
 
 While connected, propagate reminder additions, edits and cancellations promptly enough to handle edits made shortly before the reminder falls due. For example, with the watch connected and the phone locked, if Android exposes a 09:45 edit moving a reminder to 09:50, ring at 09:50 and suppress the old alarm. If the reminder is cancelled instead, suppress it.
 
-Prefer applying an urgent schedule change while the current watch screen stays visible throughout the update. If background delivery is unavailable, an urgent change may briefly launch the watchapp. A sync-only screen identifies the update in progress and omits event details. When launched solely for sync, it closes automatically after the update or a communication timeout. If an alarm becomes due during sync, handle it before closing.
+Routine sync must leave the current watch screen visible. Calendar changes, manual sync, phone startup and reconnection must not bring Event Alarm to the foreground. The sole sync-only exception is watch startup: if initializing the offline cache requires a visible session, it may open briefly and must close on completion or timeout. An alarm due during initialization takes priority.
 
 The Android companion communicates through PebbleKit 2 with package-scoped permission. Users must be able to synchronize reminders with legacy PebbleKit disabled.
 
@@ -72,9 +72,9 @@ Provide top-level navigation for Settings, Calendars and Upcoming. Calendar sele
 
 Use Material Design controls in the Android companion. Display snooze, unanswered timeout and catch-up as readable durations. Users can choose hours, minutes and seconds, save their choice or cancel without changing the setting.
 
-## CORE-010 Due-time delivery fallback (deferred)
+## CORE-010 Phone-triggered alarms and offline delivery
 
-When Android signals that a calendar reminder is due and advance sync missed it, the companion must attempt immediate delivery to the connected watch, including during deep Doze. Apply the current calendar and event filters. If both delivery paths observe the same reminder, it rings only once and keeps any existing snooze or dismissal.
+At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Event Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder it successfully cached. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal.
 
 ## CORE-011 Supported devices
 

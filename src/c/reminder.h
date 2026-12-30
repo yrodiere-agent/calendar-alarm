@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 // One persistent record per (occurrence, original reminder deadline).
-enum { EMPTY, PENDING, SNOOZED, HANDLED, QUEUED, QUEUED_SNOOZE };
+enum { EMPTY, PENDING, SNOOZED, HANDLED, QUEUED, QUEUED_SNOOZE, OFFLINE_CACHE };
 enum { ROWS = 24, FIRST_ROW = 100, WAKE_ID = 10, SETTINGS = 11 };
 typedef struct {
   uint32_t occurrence, deadline, due, state;
@@ -25,8 +25,16 @@ static inline int reminder_slot(Reminder rows[ROWS], uint32_t occ, uint32_t dead
   return slot;
 }
 
+static inline bool pending(const Reminder *r) {
+  return r->state == PENDING || r->state == OFFLINE_CACHE;
+}
+
+static inline bool waiting_for_phone(const Reminder *r, uint32_t now, bool connected) {
+  return r->state == OFFLINE_CACHE && r->due <= now && connected;
+}
+
 static inline bool cancel_pending(Reminder *r, bool ringing) {
-  if (ringing || (r->state != PENDING && r->state != QUEUED)) return false;
+  if (ringing || (!pending(r) && r->state != QUEUED)) return false;
   r->state = EMPTY;
   return true;
 }

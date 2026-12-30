@@ -20,7 +20,7 @@ class SyncJob : JobService() {
         private const val CHANGES = 1
         private const val PERIODIC = 2
         private const val NOW = 3
-        private const val TEST = 4
+        private const val DUE = 5
         private val executor = Executors.newSingleThreadExecutor()
 
         private val Context.scheduler get() = requireNotNull(getSystemService(JobScheduler::class.java))
@@ -47,11 +47,17 @@ class SyncJob : JobService() {
             c.scheduler.schedule(job(c, NOW).setExtras(extras).setOverrideDeadline(0).build())
         }
 
+        fun deadline(c: Context) {
+            val signal = JobWorkItem(Intent())
+            if (c.scheduler.enqueue(job(c, DUE).setExpedited(true).build(), signal) != JobScheduler.RESULT_SUCCESS)
+                c.scheduler.enqueue(job(c, DUE).setOverrideDeadline(0).build(), signal)
+        }
+
         fun testReminder(c: Context) {
-            if (c.scheduler.getPendingJob(TEST) != null) return
-            val result = c.scheduler.schedule(job(c, TEST).setOverrideDeadline(0).build())
-            val message = if (result == JobScheduler.RESULT_SUCCESS) "Sending test reminder…" else "Could not start the test"
-            c.getSharedPreferences("status", 0).edit().putString("testResult", message).apply()
+            val status = c.getSharedPreferences("status", 0)
+            val deadline = Instant.now().plusSeconds(5).epochSecond
+            status.edit().putLong("testDeadline", deadline).putString("testResult", "Test reminder set for five seconds from now").apply()
+            DeadlineReceiver.schedule(c, deadline, test = true)
         }
     }
 
@@ -61,33 +67,26 @@ class SyncJob : JobService() {
         getSharedPreferences("status", 0).edit().putString(key, message).apply()
     }
 
-    private fun sendTestReminder() {
-        WatchLink(this).use { link ->
-            link.open()
-            val due = Instant.now().plusSeconds(5).epochSecond
-            val row = JSONObject().put("id", 0xffffffffL).put("due", due)
-                .put("start", due).put("title", "Test reminder").put("allDay", false)
-            link.apply(WatchLink.reminder(row, false))
-            status("Watch confirmed the test reminder", "testResult")
-            link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
-        }
-    }
-
     override fun onStartJob(params: JobParameters): Boolean {
         running[params] = executor.submit {
             var retry = false
             try {
-                if (params.jobId == TEST) sendTestReminder() else synchronize(params.extras.getBoolean("resend"))
+                if (params.jobId == DUE) {
+                    var signal = params.dequeueWork()
+                    while (signal != null) {
+                        synchronize(false)
+                        params.completeWork(signal)
+                        signal = params.dequeueWork()
+                    }
+                } else synchronize(params.extras.getBoolean("resend"))
             } catch (stopped: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return@submit
             } catch (failure: Exception) {
-                if (params.jobId == TEST) {
-                    status("Test incomplete" + failure.message?.let { " — $it" }.orEmpty(), "testResult")
-                } else {
-                    retry = true
-                    status(failure.message)
-                }
+                retry = true
+                status(failure.message)
+                if (getSharedPreferences("status", 0).contains("testDeadline"))
+                    status("Test reminder waiting for watch confirmation", "testResult")
                 Log.w("EventAlarm", "Sync pending", failure)
             }
             Handler(Looper.getMainLooper()).post {
@@ -96,7 +95,7 @@ class SyncJob : JobService() {
                     observe(this)
                     if (retry) request(this)
                 }
-                jobFinished(params, retry && params.jobId == NOW)
+                jobFinished(params, retry && params.jobId in setOf(NOW, DUE))
             }
         }
         return true
@@ -104,8 +103,7 @@ class SyncJob : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         running.remove(params)?.cancel(true)
-        if (params.jobId == TEST) status("Test interrupted", "testResult")
-        return params.jobId != TEST
+        return true
     }
 
     private fun SharedPreferences.Editor.store() {
@@ -113,7 +111,23 @@ class SyncJob : JobService() {
     }
 
     private fun synchronize(resend: Boolean) {
-        val desired = CalendarReader(this).read(Instant.now().epochSecond)
+        val now = Instant.now().epochSecond
+        val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
+            CalendarReader(this).read(now).toMutableMap() else mutableMapOf()
+        val progress = getSharedPreferences("status", 0)
+        val testDue = progress.getLong("testDeadline", 0)
+        val testKey = "4294967295:$testDue"
+        if (testDue in 1..now) {
+            desired[testKey] = JSONObject().put("id", 0xffffffffL).put("due", testDue)
+                .put("start", testDue).put("title", "Test reminder").put("allDay", false).toString()
+        }
+        val delivered = getSharedPreferences("delivered", 0)
+        val expired = delivered.all.keys - desired.keys
+        if (expired.isNotEmpty()) delivered.edit().apply { expired.forEach { remove(it) } }.store()
+        val byDeadline = desired.entries.sortedBy { it.key.substringAfter(':').toLong() }
+        val (elapsed, upcoming) = byDeadline.partition { it.key.substringAfter(':').toLong() <= now }
+        val due = elapsed.filterNot { delivered.contains(it.key) }
+        DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val known = getSharedPreferences("watch", 0)
         val settings = getSharedPreferences("settings", 0)
         val snooze = AlarmInterval.SNOOZE.secondsIn(settings).toLong()
@@ -123,13 +137,25 @@ class SyncJob : JobService() {
         val previousConfig = known.getString("config", "").orEmpty()
         val obsolete = known.all.keys - "config" - desired.keys
         val changed = obsolete.isNotEmpty() || desired.any { (key, row) -> row != known.getString(key, "") }
-        if (!resend && !changed && (intervals == previousConfig || (desired.isEmpty() && previousConfig.isEmpty()))) {
+        if (due.isEmpty() && !resend && !changed && (intervals == previousConfig || (desired.isEmpty() && previousConfig.isEmpty()))) {
             status("${desired.size} calendar reminders · schedule current")
             return
         }
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this).use { link ->
-            link.open()
+            if (!link.open(allowLaunch = due.isNotEmpty())) {
+                status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
+                return
+            }
+            // Ring first, even if a previous session already cached this identity.
+            for ((key, row) in due) {
+                known.edit().putString(key, "pending").store()
+                link.apply(WatchLink.reminder(JSONObject(row), false))
+                known.edit().putString(key, row).store()
+                if (key == testKey && progress.getLong("testDeadline", 0) == testDue)
+                    progress.edit().remove("testDeadline").putString("testResult", "Watch confirmed the test reminder").store()
+                delivered.edit().putBoolean(key, true).store()
+            }
             if (resend || intervals != previousConfig) {
                 link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
                 known.edit().putString("config", intervals).store()
@@ -140,11 +166,11 @@ class SyncJob : JobService() {
                 link.apply(WatchLink.reminder(row, true))
                 known.edit().remove(key).store()
             }
-            for ((key, row) in desired) {
+            for ((key, row) in upcoming) {
                 if (!resend && row == known.getString(key, "")) continue
                 // Keep the identity even if the watch applies the update and the reply is lost.
                 known.edit().putString(key, "pending").store()
-                link.apply(WatchLink.reminder(JSONObject(row), false))
+                link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.OFFLINE_CACHE to WatchLink.number(1)))
                 known.edit().putString(key, row).store()
             }
             link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))

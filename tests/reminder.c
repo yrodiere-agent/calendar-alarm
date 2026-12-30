@@ -9,6 +9,10 @@ int main(void) {
   Reminder *r = &rows[i];
   apply_deadline(r, 42, deadline);
   assert(r->due == deadline && r->state == PENDING);
+  r->state = OFFLINE_CACHE;
+  assert(!waiting_for_phone(r, deadline - 1, true));
+  assert(waiting_for_phone(r, deadline, true));
+  assert(!waiting_for_phone(r, deadline, false));
   assert(cancel_pending(r, false));
   assert(r->state == EMPTY);
   apply_deadline(r, 42, deadline);
@@ -16,6 +20,7 @@ int main(void) {
   assert(!cancel_pending(r, true));
   r->state = SNOOZED;
   r->due += 600;
+  assert(!waiting_for_phone(r, r->due, true));
   apply_deadline(r, 42, deadline);
   assert(r->state == SNOOZED && r->due == deadline + 600);
   assert(!cancel_pending(r, false));

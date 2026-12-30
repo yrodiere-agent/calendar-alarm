@@ -51,7 +51,7 @@ static void alarm_details(uint32_t now) {
   for (int line = 0; line < 2; line++) {
     time_t earliest = 0;
     for (int i = 0; i < ROWS; i++) {
-      if (rows[i].occurrence == event->occurrence && rows[i].state == PENDING &&
+      if (rows[i].occurrence == event->occurrence && pending(&rows[i]) &&
           rows[i].due > after && (!earliest || rows[i].due < (uint32_t)earliest))
         earliest = rows[i].due;
     }
@@ -73,17 +73,19 @@ static void fit_alarm_title(const char *title) {
                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
 }
 
-static void reconcile(bool alarm_finished) {
+static bool reconcile(bool alarm_finished) {
   uint32_t now = time(NULL);
+  bool connected = connection_service_peek_pebble_app_connection();
+  bool cached_wakeup = false;
   int due = -1, next = -1;
   for (int i = 0; i < ROWS; i++) {
     Reminder *r = &rows[i];
     if (r->state == EMPTY || r->state == HANDLED) continue;
-    bool obsolete = r->state == PENDING && r->due < now && now - r->due > settings.catchup;
+    bool obsolete = pending(r) && r->due < now && now - r->due > settings.catchup;
     for (int j = 0; j < ROWS; j++) {
       Reminder *other = &rows[j];
       if (other->state && other->occurrence == r->occurrence &&
-          other->deadline > r->deadline && other->deadline <= now) obsolete = true;
+          !waiting_for_phone(other, now, connected) && other->deadline > r->deadline && other->deadline <= now) obsolete = true;
     }
     if (obsolete) {
       r->state = HANDLED;
@@ -91,9 +93,13 @@ static void reconcile(bool alarm_finished) {
       if (ringing == i) stop();
       continue;
     }
+    if (waiting_for_phone(r, now, connected)) {
+      cached_wakeup = true;
+      continue;
+    }
     if (r->due <= now) {
-      if (r->state == PENDING || r->state == SNOOZED) {
-        r->state = r->state == PENDING ? QUEUED : QUEUED_SNOOZE;
+      if (pending(r) || r->state == SNOOZED) {
+        r->state = pending(r) ? QUEUED : QUEUED_SNOOZE;
         save(i);
       }
       if (due < 0 || r->due < rows[due].due) due = i;
@@ -103,8 +109,7 @@ static void reconcile(bool alarm_finished) {
   }
   if (ringing >= 0 && now >= expires) {
     snooze(expires);
-    reconcile(true);
-    return;
+    return reconcile(true);
   }
   if (ringing < 0 && due >= 0) {
     phone_session = false;
@@ -130,16 +135,18 @@ static void reconcile(bool alarm_finished) {
       } else APP_LOG(APP_LOG_LEVEL_ERROR, "Wakeup failed: %ld", (long)id);
     }
   }
-  if ((alarm_finished || (phone_session && now >= close_after)) && ringing < 0 && target == armed) {
-    window_stack_pop(false);
-    return;
+  bool quiet_wakeup = cached_wakeup && launch_reason() == APP_LAUNCH_WAKEUP;
+  bool session_expired = phone_session && now >= close_after;
+  if ((alarm_finished || quiet_wakeup || session_expired) && ringing < 0 && target == armed) {
+    if (window_stack_contains_window(window)) window_stack_pop(false);
+    return false;
   }
   layer_set_hidden(action_bar_layer_get_layer(action_bar), ringing < 0);
   if (phone_session && ringing < 0) {
     text_layer_set_text(heading, "Event Alarm");
     text_layer_set_text(body, "Syncing reminders…");
     text_layer_set_text(actions, "");
-    return;
+    return true;
   }
   if (ringing >= 0) alarm_details(now);
   text_layer_set_text(heading, ringing >= 0 ? start_text : "Event Alarm");
@@ -150,6 +157,7 @@ static void reconcile(bool alarm_finished) {
     strftime(details, sizeof(details), "%a %H:%M", localtime(&at));
   } else if (ringing < 0) details[0] = 0;
   text_layer_set_text(actions, details);
+  return true;
 }
 
 static uint32_t integer(DictionaryIterator *d, uint32_t key) {
@@ -200,6 +208,7 @@ static void receive(DictionaryIterator *d, void *ctx) {
     if (!title || title->type != TUPLE_CSTRING || title->length < 2 ||
         title->length > sizeof(r->title)) return;
     apply_deadline(r, occ, deadline);
+    if (pending(r)) r->state = integer(d, MESSAGE_KEY_OfflineCache) ? OFFLINE_CACHE : PENDING;
     if (dict_find(d, MESSAGE_KEY_EventStart)) {
       r->start = integer(d, MESSAGE_KEY_EventStart);
       r->all_day = integer(d, MESSAGE_KEY_AllDay);
@@ -269,13 +278,14 @@ int main(void) {
   action_bar_layer_add_to_window(action_bar, window);
   phone_session = launch_reason() == APP_LAUNCH_PHONE;
   close_after = time(NULL) + 15;
-  window_stack_push(window, true);
   wakeup_service_subscribe(wake);
   tick_timer_service_subscribe(SECOND_UNIT, tick);
   app_message_register_inbox_received(receive);
   app_message_open(192, 64);
-  reconcile(false);
-  app_event_loop();
+  if (reconcile(false)) {
+    window_stack_push(window, true);
+    app_event_loop();
+  }
   tick_timer_service_unsubscribe();
   action_bar_layer_destroy(action_bar);
   gbitmap_destroy(snooze_icon);
