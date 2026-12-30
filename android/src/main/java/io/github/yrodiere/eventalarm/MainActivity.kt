@@ -360,6 +360,17 @@ class MainActivity : AppCompatActivity() {
         timing("Auto-snooze timeout", AlarmInterval.AUTO_SNOOZE_TIMEOUT, R.string.timeout_summary)
         timing("Catch-up window", AlarmInterval.CATCHUP, R.string.catchup_summary)
         timing("Backlight", AlarmInterval.BACKLIGHT, R.string.backlight_summary)
+        val patterns = VibrationPattern.entries
+        val patternButton = button("Vibration · ${VibrationPattern.selected(settings).label}", MaterialR.attr.materialButtonOutlinedStyle) {
+            MaterialAlertDialogBuilder(this).setTitle("Vibration pattern")
+                .setSingleChoiceItems(patterns.map { it.label }.toTypedArray(), VibrationPattern.selected(settings).ordinal) { dialog, index ->
+                    settings.edit().putInt(VibrationPattern.KEY, patterns[index].wireId).apply()
+                    SyncJob.request(this)
+                    dialog.dismiss()
+                    render()
+                }.setNegativeButton("Cancel", null).show()
+        }
+        form.addView(patternButton)
         group("Attendance", "response", R.string.attendance_summary, Attendance.entries)
         group("Event duration", "duration", R.string.duration_summary, EventLength.entries)
         group("Availability", "availability", R.string.availability_summary, Availability.entries)

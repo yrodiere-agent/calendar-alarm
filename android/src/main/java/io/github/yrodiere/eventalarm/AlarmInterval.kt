@@ -14,9 +14,21 @@ internal enum class AlarmInterval(
     fun secondsIn(settings: SharedPreferences) = settings.getInt(key, default.seconds.toInt())
 }
 
+internal enum class VibrationPattern(val label: String, val wireId: Int) {
+    TRIPLE("Triple pulse", 0), SHORT("Short pulse", 1), DOUBLE("Double pulse", 2),
+    LONG("Long pulse", 3), SHORT_LONG("Short–long", 4), LONG_SHORT("Long–short", 5);
+
+    companion object {
+        const val KEY = "vibrationPattern"
+        fun selected(settings: SharedPreferences) =
+            entries.find { it.wireId == settings.getInt(KEY, TRIPLE.wireId) } ?: TRIPLE
+    }
+}
+
 internal fun alarmConfiguration(settings: SharedPreferences) = mapOf(
     WatchProtocol.SNOOZE_SECONDS to AlarmInterval.SNOOZE.secondsIn(settings),
     WatchProtocol.TIMEOUT_SECONDS to AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings),
     WatchProtocol.CATCHUP_SECONDS to AlarmInterval.CATCHUP.secondsIn(settings),
-    WatchProtocol.BACKLIGHT_SECONDS to AlarmInterval.BACKLIGHT.secondsIn(settings)
+    WatchProtocol.BACKLIGHT_SECONDS to AlarmInterval.BACKLIGHT.secondsIn(settings),
+    WatchProtocol.VIBRATION_PATTERN to VibrationPattern.selected(settings).wireId
 )

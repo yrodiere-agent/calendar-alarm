@@ -96,9 +96,9 @@ On color-capable watches, match the ringing screen background to the Android eve
 
 Configure alarm backlight duration in Android Settings from 0 to 60 seconds, default 5. Zero disables alarm-controlled lighting. Start the interval when each alarm becomes visible, including after snooze. Release the light when the interval or alarm ends.
 
-## CORE-016 Alarm vibration (deferred)
+## CORE-016 Alarm vibration
 
-Use the firmware double pulse every three seconds while an alarm rings. The public watch API supports custom on/off durations. The pulse pattern and which timing controls to expose remain open for hardware review. Snoozing or dismissing the alarm must stop its vibration immediately.
+Let users select triple pulse (default), short pulse, double pulse, long pulse, short–long or long–short in Android Settings. Repeat the selected pattern every three seconds while ringing. Snoozing or dismissing the alarm must stop its vibration immediately.
 
 ## CORE-017 App metadata and developer attribution
 

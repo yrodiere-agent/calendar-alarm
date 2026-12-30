@@ -3,8 +3,8 @@
 #include "reminder.h"
 #include "history.h"
 
-typedef struct { uint32_t snooze, timeout, catchup, backlight; } Settings;
-static Settings settings = {600, 30, 43200, 5};
+typedef struct { uint32_t snooze, timeout, catchup, backlight, vibration; } Settings;
+static Settings settings = {600, 30, 43200, 5, 0};
 static Reminder rows[ROWS];
 static Handled history[HISTORY_SIZE];
 enum { HISTORY_KEY = 200 };
@@ -51,6 +51,21 @@ static void archive_handled(int row) {
   }
   status_t result = persist_delete(FIRST_ROW + row);
   if (result == S_TRUE || result == E_DOES_NOT_EXIST) r->state = EMPTY;
+}
+
+static const uint32_t triple[] = {150, 100, 150, 100, 150};
+static const uint32_t short_long[] = {150, 120, 450};
+static const uint32_t long_short[] = {450, 120, 150};
+
+static void vibrate(void) {
+  switch (settings.vibration) {
+    case 1: vibes_short_pulse(); break;
+    case 2: vibes_double_pulse(); break;
+    case 3: vibes_long_pulse(); break;
+    case 4: vibes_enqueue_custom_pattern((VibePattern){short_long, ARRAY_LENGTH(short_long)}); break;
+    case 5: vibes_enqueue_custom_pattern((VibePattern){long_short, ARRAY_LENGTH(long_short)}); break;
+    default: vibes_enqueue_custom_pattern((VibePattern){triple, ARRAY_LENGTH(triple)}); break;
+  }
 }
 
 static uint32_t light_until;
@@ -211,7 +226,7 @@ static bool reconcile(bool alarm_finished) {
   }
   if (light_until && now >= light_until) release_light();
   if (ringing >= 0 && now >= next_buzz) {
-    vibes_double_pulse();
+    vibrate();
     next_buzz = now + 3;
   }
   time_t target = next < 0 ? 0 : rows[next].due;
@@ -306,9 +321,10 @@ static void receive(DictionaryIterator *d, void *ctx) {
   if (dict_find(d, MESSAGE_KEY_SnoozeSeconds)) {
     Settings updated = {integer(d, MESSAGE_KEY_SnoozeSeconds),
                         integer(d, MESSAGE_KEY_TimeoutSeconds),
-                        integer(d, MESSAGE_KEY_CatchupSeconds), settings.backlight};
+                        integer(d, MESSAGE_KEY_CatchupSeconds), settings.backlight, settings.vibration};
     if (dict_find(d, MESSAGE_KEY_BacklightSeconds)) updated.backlight = integer(d, MESSAGE_KEY_BacklightSeconds);
-    if (updated.backlight > 60) return;
+    if (dict_find(d, MESSAGE_KEY_VibrationPattern)) updated.vibration = integer(d, MESSAGE_KEY_VibrationPattern);
+    if (updated.backlight > 60 || updated.vibration > 5) return;
     if (!updated.snooze || updated.snooze > 86400 || !updated.timeout ||
         updated.timeout > 86400 || updated.catchup > 604800 ||
         !dict_find(d, MESSAGE_KEY_CatchupSeconds)) return;
