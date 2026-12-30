@@ -51,6 +51,12 @@ static void alarm_details(uint32_t now) {
     strftime(start_text, sizeof(start_text), event->all_day ? "All day · %d %b" : "%a %H:%M",
              event->all_day ? gmtime(&start) : localtime(&start));
   } else snprintf(start_text, sizeof(start_text), "Calendar alarm");
+  GRect heading_bounds = layer_get_bounds(text_layer_get_layer(heading));
+  GFont heading_font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  GSize heading_size = graphics_text_layout_get_content_size(start_text, heading_font,
+      GRect(0, 0, heading_bounds.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
+  text_layer_set_font(heading, heading_size.h <= heading_bounds.size.h ? heading_font :
+                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
   details[0] = 0;
   uint32_t after = now;
   for (int line = 0; line < 2; line++) {
@@ -65,17 +71,37 @@ static void alarm_details(uint32_t now) {
     strftime(formatted, sizeof(formatted), "%a %H:%M", localtime(&earliest));
     size_t used = strlen(details);
     snprintf(details + used, sizeof(details) - used, "%s%s", line ? "\n" : "Next: ", formatted);
+    GRect room = layer_get_bounds(text_layer_get_layer(actions));
+    GSize needed = graphics_text_layout_get_content_size(details, fonts_get_system_font(FONT_KEY_GOTHIC_18),
+        GRect(0, 0, room.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
+    if (needed.h > room.size.h) {
+      details[used] = 0;
+      break;
+    }
     after = earliest;
   }
 }
 
 static void fit_alarm_title(const char *title) {
   GRect frame = layer_get_bounds(text_layer_get_layer(body));
-  GFont large = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
-  GSize needed = graphics_text_layout_get_content_size(title, large,
-      GRect(0, 0, frame.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
-  text_layer_set_font(body, needed.h <= frame.size.h ? large :
-                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
+  int height = layer_get_bounds(window_get_root_layer(window)).size.h;
+  GRect body_frame = layer_get_frame(text_layer_get_layer(body));
+  int bottom = height - PBL_IF_ROUND_ELSE(height / 8, 3);
+  int available = bottom - body_frame.origin.y;
+  const char *sizes[] = {FONT_KEY_GOTHIC_28_BOLD, FONT_KEY_GOTHIC_24_BOLD, FONT_KEY_GOTHIC_18_BOLD};
+  for (unsigned i = 0; i < ARRAY_LENGTH(sizes); i++) {
+    GFont font = fonts_get_system_font(sizes[i]);
+    GSize needed = graphics_text_layout_get_content_size(title, font,
+        GRect(0, 0, frame.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
+    if (needed.h + 4 > available && i + 1 < ARRAY_LENGTH(sizes)) continue;
+    text_layer_set_font(body, font);
+    body_frame.size.h = (available < needed.h + 4 ? available : needed.h + 4);
+    layer_set_frame(text_layer_get_layer(body), body_frame);
+    int y = body_frame.origin.y + body_frame.size.h;
+    layer_set_frame(text_layer_get_layer(actions),
+                    GRect(body_frame.origin.x, y, body_frame.size.w, bottom - y));
+    break;
+  }
 }
 
 static void alarm_colors(void) {
@@ -346,8 +372,8 @@ int main(void) {
   if (persist_exists(WAKE_ID)) wakeup_query(persist_read_int(WAKE_ID), &armed);
   window = window_create();
   int h = layer_get_bounds(window_get_root_layer(window)).size.h;
-  heading = label(h/9, 28, FONT_KEY_GOTHIC_18_BOLD);
-  body = label(h/3 - 10, h/3 + 10, FONT_KEY_GOTHIC_24_BOLD);
+  heading = label(h/9, 31, FONT_KEY_GOTHIC_24_BOLD);
+  body = label(h/9 + 34, h/3 + 10, FONT_KEY_GOTHIC_24_BOLD);
   actions = label(2*h/3, h/3, FONT_KEY_GOTHIC_18);
   action_bar = action_bar_layer_create();
   snooze_icon = gbitmap_create_with_resource(RESOURCE_ID_ICON_SNOOZE);

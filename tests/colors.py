@@ -16,8 +16,9 @@ for platform in ("emery", "gabbro", "flint"):
     for index, rgb in enumerate((0x000055, 0xffffaa)):
         pebble("install")
         now = int(time.time())
+        title = "Calendar color" if index == 0 else "Planning review with the calendar team"
         pebble("send-app-message", "--uint", "0=1", f"1={now}", f"2={now}", "14=1",
-               f"18={rgb}", f"8={now}", "--string", "3=Calendar color")
+               f"18={rgb}", f"8={now}", f"12={index}", "--string", f"3={title}")
         time.sleep(1)
         path = output / f"{platform}-{index}.png"
         pebble("screenshot", "--no-correction", "--no-open", str(path))
