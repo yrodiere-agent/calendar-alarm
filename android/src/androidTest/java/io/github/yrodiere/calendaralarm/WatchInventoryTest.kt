@@ -14,6 +14,26 @@ class WatchInventoryTest {
         assertEquals(false, WatchInventory.hasStaleFutureRows(saved, emptyMap(), 200))
     }
 
+    @Test fun evictionInvalidatesConfirmedRowsUntilTheirNextAcknowledgement() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val watch = UUID.randomUUID().toString()
+        val inventory = WatchInventory(context, watch)
+        val key = "77:200"
+        val row = """{"title":"Upcoming"}"""
+        try {
+            inventory.identify(1)
+            inventory.records.edit().putString(key, row).putString("config", "settings").commit()
+            inventory.reconcileRevision(1)
+            assertEquals("Awaiting confirmation", WatchInventory.delivery(inventory.records, key, row, true))
+            assertEquals("settings", inventory.records.getString("config", null))
+            inventory.records.edit().putString(key, row).commit()
+            inventory.reconcileRevision(1)
+            assertEquals("Sent to watch", WatchInventory.delivery(inventory.records, key, row, true))
+        } finally {
+            context.deleteSharedPreferences("watch.$watch")
+        }
+    }
+
     @Test fun reconnectReplacementResetAndEdits() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val watches = List(2) { UUID.randomUUID().toString() }
