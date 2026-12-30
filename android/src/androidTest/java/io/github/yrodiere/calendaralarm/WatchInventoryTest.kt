@@ -6,12 +6,25 @@ import org.junit.Test
 import java.util.UUID
 
 class WatchInventoryTest {
-    @Test fun staleFutureCacheNeedsAnOpenSession() {
-        val saved = mapOf("config" to "settings", "42:200" to "pending:original")
-        assertEquals(false, WatchInventory.hasStaleFutureRows(saved, mapOf("42:200" to "original"), 100))
-        assertEquals(true, WatchInventory.hasStaleFutureRows(saved, mapOf("42:200" to "edited"), 100))
-        assertEquals(true, WatchInventory.hasStaleFutureRows(saved, emptyMap(), 100))
-        assertEquals(false, WatchInventory.hasStaleFutureRows(saved, emptyMap(), 200))
+    @Test fun onlyConfirmedFutureCorrectionsCanLaunchIncludingRetries() {
+        val key = "42:200"
+        val original = """{"title":"original"}"""
+        val edited = """{"title":"edited"}"""
+        fun launches(receipt: String?, desired: String?, now: Long = 100): Boolean {
+            val saved = receipt?.let { mapOf(key to it) } ?: emptyMap()
+            val calendar = desired?.let { mapOf(key to it) } ?: emptyMap()
+            return WatchInventory.hasStaleFutureRows(saved, calendar, now)
+        }
+        assertEquals(false, launches(null, edited))
+        assertEquals(false, launches(original, original))
+        assertEquals(false, launches("pending:$original", edited))
+        assertEquals(false, launches("cancel-pending", null))
+        assertEquals(false, launches(original, null, now = 200))
+        assertEquals(true, launches(original, edited))
+        assertEquals(true, launches(original, null))
+        assertEquals(true, launches(WatchInventory.pendingWrite(original, edited, edited), edited))
+        assertEquals(true, launches(WatchInventory.pendingWrite(original, null, null), null))
+        assertEquals(false, launches(edited, edited))
     }
 
     @Test fun evictionInvalidatesConfirmedRowsUntilTheirNextAcknowledgement() {
@@ -26,6 +39,8 @@ class WatchInventoryTest {
             inventory.reconcileRevision(1)
             assertEquals("Awaiting confirmation", WatchInventory.delivery(inventory.records, key, row, true))
             assertEquals("settings", inventory.records.getString("config", null))
+            assertEquals(false, WatchInventory.hasStaleFutureRows(inventory.records.all, mapOf(key to row), 100))
+            assertEquals(true, WatchInventory.hasStaleFutureRows(inventory.records.all, emptyMap(), 100))
             inventory.records.edit().putString(key, row).commit()
             inventory.reconcileRevision(1)
             assertEquals("Sent to watch", WatchInventory.delivery(inventory.records, key, row, true))

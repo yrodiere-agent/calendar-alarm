@@ -32,7 +32,7 @@ On late discovery, reconciliation or watch startup, consider only the latest sch
 
 While connected, propagate reminder additions, edits and cancellations promptly enough to handle edits made shortly before the reminder falls due. For example, with the watch connected and the phone locked, if Android exposes a 09:45 edit moving a reminder to 09:50, ring at 09:50 and suppress the old alarm. If the reminder is cancelled instead, suppress it.
 
-Routine sync must leave the current watch screen visible. Calendar changes, manual sync, phone startup and reconnection must not bring Calendar Alarm to the foreground. The sole sync-only exception is watch startup: if initializing the offline cache requires a visible session, it may open briefly and must close on completion or timeout. An alarm due during initialization takes priority.
+Routine sync leaves the current watch screen visible. The companion may briefly open Calendar Alarm to correct an edited or cancelled future reminder previously confirmed on this watch, or at watch startup to initialize its offline cache. Close a sync-only session on completion or timeout. An alarm due during the session takes priority. New reminders, unchanged receipts, settings changes alone, and ordinary reconnects do not justify opening a sync-only session.
 
 The Android companion communicates through PebbleKit 2 with package-scoped permission. Users must be able to synchronize reminders with legacy PebbleKit disabled.
 

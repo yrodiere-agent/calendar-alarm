@@ -52,7 +52,7 @@ jobs:
           uv run --with pillow python tests/emery.py 2>&1 | tee "$TEST_ARTIFACTS/test.log"
         shell: bash
 
-      - name: Keep another watchapp foreground through a cancelled cache deadline
+      - name: Check routine sync and offline cancellation after a correction session
         timeout-minutes: 3
         run: '"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py'
 

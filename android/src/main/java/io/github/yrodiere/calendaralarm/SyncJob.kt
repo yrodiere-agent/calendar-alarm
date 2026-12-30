@@ -113,7 +113,8 @@ class SyncJob : JobService() {
 
     private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
-        val desired = if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
+        val calendarAccess = checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        val desired = if (calendarAccess)
             CalendarReader(this).read(now, firing) else emptyMap()
         val delivered = getSharedPreferences("delivered", 0)
         // Keep ring history even if filters change or a zero catch-up window stops
@@ -143,7 +144,7 @@ class SyncJob : JobService() {
         val legacy = getSharedPreferences("watch", 0)
 
         fun canLaunch(key: String) = DeliveryOrder.canLaunch(
-            cached = (known.getString(key, null) ?: legacy.getString(key, null))?.startsWith("{") == true,
+            cached = WatchInventory.previouslyConfirmed(known.getString(key, null) ?: legacy.getString(key, null)),
             live = key.substringAfter(':').toLong() == firing
         )
         val settings = getSharedPreferences("settings", 0)
@@ -155,11 +156,9 @@ class SyncJob : JobService() {
         WatchLink(this, listOf(WatchIdentifier(watchId))).use { link ->
             val launchable = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             state.edit().remove("verifiedWatch").apply()
-            if (!link.open(allowLaunch = launchable.isNotEmpty())) {
-                val stale = WatchInventory.hasStaleFutureRows(known.all, desired, now) ||
-                    WatchInventory.hasStaleFutureRows(legacy.all, desired, now)
-                status(if (stale) "Offline cache has outdated reminders. Open Calendar Alarm on your watch before disconnecting to apply changes."
-                       else "${desired.size} calendar reminders · waiting for next alarm to refresh watch")
+            val correctCache = calendarAccess && WatchInventory.hasStaleFutureRows(known.all, desired, now)
+            if (!link.open(allowLaunch = launchable.isNotEmpty() || correctCache)) {
+                status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
             state.edit().putString("verifiedWatch", watchId.takeIf { link.installation != null }).apply()
@@ -169,7 +168,8 @@ class SyncJob : JobService() {
             fun cancel(key: String) {
                 val (id, deadline) = key.split(':')
                 val row = JSONObject().put("id", id.toLong()).put("due", deadline.toLong())
-                known.edit().putString(key, "cancel-pending").store()
+                val pending = WatchInventory.pendingWrite(known.getString(key, null), desired[key], null)
+                known.edit().putString(key, pending).store()
                 link.apply(WatchLink.reminder(row, true))
                 known.edit().remove(key).store()
             }
@@ -192,7 +192,8 @@ class SyncJob : JobService() {
             for ((key, row) in admitted) {
                 if (!resend && link.installation != null && row == known.getString(key, "")) continue
                 // Keep the identity even if the watch applies the update and the reply is lost.
-                known.edit().putString(key, "pending:$row").store()
+                val pending = WatchInventory.pendingWrite(known.getString(key, null), row, row)
+                known.edit().putString(key, pending).store()
                 link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.OFFLINE_CACHE to WatchLink.number(1)))
                 known.edit().putString(key, row).store()
             }
