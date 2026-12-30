@@ -159,7 +159,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showUpcoming() {
         val list = upcomingList ?: return
-        val current = status.getString("currentWatch", null)?.let { getSharedPreferences("watch.$it", 0) }
+        val watch = status.getString("currentWatch", null)
+        val verified = watch != null && status.getString("verifiedWatch", null) == watch
+        val current = watch?.let { getSharedPreferences("watch.$it", 0) }
         if (receipts !== current) {
             receipts?.unregisterOnSharedPreferenceChangeListener(listener)
             receipts = current
@@ -174,12 +176,7 @@ class MainActivity : AppCompatActivity() {
             val deadline = row.getLong("due")
             if (deadline <= now) continue
             val key = "${row.getLong("id")}:$deadline"
-            val receipt = current?.getString(key, null)
-            val delivery = when {
-                receipt == row.toString() && current.getLong("installation", 0) != 0L -> "Sent to watch"
-                receipt == "pending:$row" || receipt == row.toString() -> "Awaiting confirmation"
-                else -> "Not sent"
-            }
+            val delivery = WatchInventory.delivery(current, key, row.toString(), verified)
             label(list, row.getString("title"), MaterialR.style.TextAppearance_Material3_TitleMedium)
             label(list, "${format.format(java.util.Date(deadline * 1000))} · $delivery",
                 MaterialR.style.TextAppearance_Material3_BodyMedium)

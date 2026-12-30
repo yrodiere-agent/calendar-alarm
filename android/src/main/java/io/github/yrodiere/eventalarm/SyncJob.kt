@@ -71,6 +71,8 @@ class SyncJob : JobService() {
         running[params] = executor.submit {
             var retry = false
             try {
+                if (params.triggeredContentUris?.any { it.authority == connectedWatches.authority } == true)
+                    getSharedPreferences("status", 0).edit().remove("verifiedWatch").apply()
                 if (params.jobId == DUE) {
                     var signal = params.dequeueWork()
                     while (signal != null) {
@@ -127,16 +129,21 @@ class SyncJob : JobService() {
         upcoming.take(20).forEach { snapshot.put(JSONObject(it.value)) }
         state.edit().putString("upcoming", snapshot.toString()).apply()
         val watchId = contentResolver.query(connectedWatches, arrayOf(PebbleKitProviderContract.ConnectedWatch.ID),
-            null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        state.edit().putString("currentWatch", watchId).apply()
+            null, null, null)?.use { if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(PebbleKitProviderContract.ConnectedWatch.ID)) else null }
+        state.edit().apply {
+            if (watchId == null || state.getString("currentWatch", null) != watchId) remove("verifiedWatch")
+            if (watchId != null) putString("currentWatch", watchId)
+        }.apply()
         if (watchId == null) {
             status("Watch disconnected")
             return
         }
-        val known = getSharedPreferences("watch.$watchId", 0)
+        val inventory = WatchInventory(this, watchId)
+        val known = inventory.records
+        val legacy = getSharedPreferences("watch", 0)
 
         fun canLaunch(key: String) = DeliveryOrder.canLaunch(
-            cached = known.getString(key, "")?.startsWith("{") == true,
+            cached = (known.getString(key, null) ?: legacy.getString(key, null))?.startsWith("{") == true,
             live = key.substringAfter(':').toLong() == firing,
             attempted = delivered.contains("attempt:$key")
         )
@@ -154,12 +161,10 @@ class SyncJob : JobService() {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
-            val identity = link.installation
-            if (identity == null || known.getLong("installation", 0) != identity) {
-                known.edit().clear().putLong("installation", identity ?: 0).store()
-            }
+            inventory.identify(link.installation)
+            state.edit().putString("verifiedWatch", watchId.takeIf { link.installation != null }).apply()
             val previousConfig = known.getString("config", "").orEmpty()
-            val obsolete = known.all.keys - "installation" - "config" - retained
+            val obsolete = (known.all.keys + legacy.all.keys) - "installation" - "config" - retained
             val due = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             fun cancel(key: String) {
                 val (id, deadline) = key.split(':')
@@ -168,7 +173,7 @@ class SyncJob : JobService() {
                 link.apply(WatchLink.reminder(row, true))
                 known.edit().remove(key).store()
             }
-            DeliveryOrder.send(resend || intervals != previousConfig, obsolete, due,
+            DeliveryOrder.send(resend || link.installation == null || intervals != previousConfig, obsolete, due,
                 configure = {
                     link.apply(mapOf(WatchProtocol.SNOOZE_SECONDS to WatchLink.number(snooze), WatchProtocol.TIMEOUT_SECONDS to WatchLink.number(timeout), WatchProtocol.CATCHUP_SECONDS to WatchLink.number(catchup)))
                     known.edit().putString("config", intervals).store()
@@ -187,12 +192,13 @@ class SyncJob : JobService() {
                 if (known.contains(key)) cancel(key)
             }
             for ((key, row) in admitted) {
-                if (!resend && row == known.getString(key, "")) continue
+                if (!resend && link.installation != null && row == known.getString(key, "")) continue
                 // Keep the identity even if the watch applies the update and the reply is lost.
                 known.edit().putString(key, "pending:$row").store()
                 link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.OFFLINE_CACHE to WatchLink.number(1)))
                 known.edit().putString(key, row).store()
             }
+            legacy.edit().clear().store()
             link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
             status("${admitted.size} upcoming reminders · watch confirmed")
         }
