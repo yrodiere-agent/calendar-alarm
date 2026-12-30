@@ -27,7 +27,10 @@
       "EventStart": 8, "Request": 9, "Applied": 10, "Finish": 11, "AllDay": 12
     },
     "resources": {
-      "media": []
+      "media": [
+        {"type": "bitmap", "name": "ICON_SNOOZE", "file": "images/snooze.png"},
+        {"type": "bitmap", "name": "ICON_DISMISS", "file": "images/dismiss.png"}
+      ]
     }
   }
 }

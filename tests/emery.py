@@ -47,6 +47,13 @@ time.sleep(4)
 face = screenshot("before")
 time.sleep(max(0, due + 2 - time.time()))
 alarm = screenshot("alarm")
+# The emery action bar is black, with a white icon at Up and Down and none at Select.
+bar = alarm.convert("L").crop((alarm.width - 26, 0, alarm.width - 2, alarm.height))
+for quarter in (1, 3):
+    center = bar.height * quarter // 4
+    assert bar.crop((0, center - 12, bar.width, center + 12)).getextrema() == (0, 255), "Missing action icon"
+middle = bar.height // 2
+assert bar.crop((0, middle - 8, bar.width, middle + 8)).getextrema() == (0, 0), "Unexpected Select icon"
 enlarged = output / "alarm-ocr.png"
 alarm.resize((alarm.width * 4, alarm.height * 4), Image.Resampling.NEAREST).save(enlarged)
 words = subprocess.check_output(["tesseract", str(enlarged), "stdout", "--psm", "6"], text=True)

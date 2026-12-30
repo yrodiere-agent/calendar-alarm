@@ -7,7 +7,8 @@ static Settings settings = {600, 30, 43200};
 static Reminder rows[ROWS];
 static Window *window;
 static TextLayer *heading, *body, *actions;
-static Layer *button_band;
+static ActionBarLayer *action_bar;
+static GBitmap *snooze_icon, *dismiss_icon;
 static char start_text[40];
 static bool phone_session;
 static uint32_t close_after;
@@ -36,21 +37,6 @@ static void snooze(time_t now) {
   r->state = SNOOZED;
   save(ringing);
   stop();
-}
-
-static void draw_band(Layer *layer, GContext *ctx) {
-  GRect b = layer_get_bounds(layer);
-  graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, b, 0, GCornerNone);
-  graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx, "Zz", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-      GRect(0, b.size.h / 4 - 12, b.size.w, 24), GTextOverflowModeTrailingEllipsis,
-      GTextAlignmentCenter, NULL);
-  graphics_context_set_stroke_color(ctx, GColorWhite);
-  graphics_context_set_stroke_width(ctx, 3);
-  int x = b.size.w / 2, y = 3 * b.size.h / 4;
-  graphics_draw_line(ctx, GPoint(x-4, y-4), GPoint(x+4, y+4));
-  graphics_draw_line(ctx, GPoint(x-4, y+4), GPoint(x+4, y-4));
 }
 
 static void alarm_details(uint32_t now) {
@@ -138,7 +124,7 @@ static void reconcile(bool alarm_finished) {
     window_stack_pop(false);
     return;
   }
-  layer_set_hidden(button_band, ringing < 0);
+  layer_set_hidden(action_bar_layer_get_layer(action_bar), ringing < 0);
   if (phone_session && ringing < 0) {
     text_layer_set_text(heading, "Event Alarm");
     text_layer_set_text(body, "Syncing reminders…");
@@ -244,7 +230,7 @@ static TextLayer *label(int y, int h, const char *font) {
   Layer *root = window_get_root_layer(window);
   int w = layer_get_bounds(root).size.w;
   int margin = PBL_IF_ROUND_ELSE(22, 4);
-  TextLayer *layer = text_layer_create(GRect(margin, y, w - 2*margin - 22, h));
+  TextLayer *layer = text_layer_create(GRect(margin, y, w - margin - ACTION_BAR_WIDTH - 4, h));
   text_layer_set_font(layer, fonts_get_system_font(font));
   text_layer_set_text_alignment(layer, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(layer));
@@ -263,13 +249,15 @@ int main(void) {
   heading = label(h/9, 28, FONT_KEY_GOTHIC_18_BOLD);
   body = label(h/3 - 10, h/3 + 10, FONT_KEY_GOTHIC_24_BOLD);
   actions = label(2*h/3, h/3, FONT_KEY_GOTHIC_18);
-  int w = layer_get_bounds(window_get_root_layer(window)).size.w;
-  button_band = layer_create(GRect(w - PBL_IF_ROUND_ELSE(36, 24), 0, 24, h));
-  layer_set_update_proc(button_band, draw_band);
-  layer_add_child(window_get_root_layer(window), button_band);
+  action_bar = action_bar_layer_create();
+  snooze_icon = gbitmap_create_with_resource(RESOURCE_ID_ICON_SNOOZE);
+  dismiss_icon = gbitmap_create_with_resource(RESOURCE_ID_ICON_DISMISS);
+  action_bar_layer_set_icon(action_bar, BUTTON_ID_UP, snooze_icon);
+  action_bar_layer_set_icon(action_bar, BUTTON_ID_DOWN, dismiss_icon);
+  action_bar_layer_set_click_config_provider(action_bar, configure);
+  action_bar_layer_add_to_window(action_bar, window);
   phone_session = launch_reason() == APP_LAUNCH_PHONE;
   close_after = time(NULL) + 15;
-  window_set_click_config_provider(window, configure);
   window_stack_push(window, true);
   wakeup_service_subscribe(wake);
   tick_timer_service_subscribe(SECOND_UNIT, tick);
@@ -278,7 +266,9 @@ int main(void) {
   reconcile(false);
   app_event_loop();
   tick_timer_service_unsubscribe();
-  layer_destroy(button_band);
+  action_bar_layer_destroy(action_bar);
+  gbitmap_destroy(snooze_icon);
+  gbitmap_destroy(dismiss_icon);
   text_layer_destroy(actions);
   text_layer_destroy(body);
   text_layer_destroy(heading);
