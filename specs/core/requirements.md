@@ -14,7 +14,7 @@ At the configured reminder time, the watch displays a persistent, vibrating alar
 
 **MVP** — Use all calendars marked visible in Android. Calendar selection controls can follow the MVP.
 
-Include all calendars enabled in Pebble by default when its selection is available through a supported interface. Otherwise, the Android companion defaults to all calendars marked visible in Android. The user can exclude individual calendars in the Android companion. Excluding a calendar cancels its pending calendar reminders; CORE-003 governs existing snoozes.
+Include all calendars enabled in Pebble by default when its selection is available through a supported interface. Otherwise, the Android companion defaults to all calendars marked visible in Android. On the Calendars screen, group calendars by account. Each account has a checkbox that shows whether all, some or none of its calendars are selected. Checking it selects every calendar in that account, and clearing it deselects them. Users can still change individual calendars independently. Excluding a calendar cancels its pending calendar reminders; CORE-003 governs existing snoozes.
 
 ## CORE-003 Snooze and dismiss
 
@@ -30,7 +30,7 @@ An unanswered alarm automatically snoozes after a configurable timeout, 30 secon
 
 Refresh upcoming reminders on startup and when relevant settings change. Keep the schedule current while the watchapp is closed without requiring continuous watchapp execution. On receiving updated calendar data, replace obsolete pending alarms and avoid scheduling the same reminder twice.
 
-On late discovery, reconciliation or watch startup, consider only the latest scheduled reminder at or before the current time for each eligible event occurrence. Ring it if its deadline falls within the configurable catch-up window (12 hours by default) and it has not already been handled. Never fall back to an older reminder when the latest has already been handled. A pending snooze has its own deadline; syncing must not replay its original alarm.
+On late discovery, reconciliation or watch startup, consider only the latest scheduled reminder at or before the current time for each eligible event occurrence. Skip catch-up if the occurrence has already ended, including at its exact end time. An occurrence already in progress is still eligible. Ring the missed reminder if its deadline falls within the configurable catch-up window (12 hours by default) and it has not already been handled. Never fall back to an older reminder when the latest has already been handled. A pending snooze has its own deadline; syncing must not replay its original alarm.
 
 While connected, propagate reminder additions, edits and cancellations promptly enough to handle edits made shortly before the reminder falls due. For example, with the watch connected and the phone locked, if Android exposes a 09:45 edit moving a reminder to 09:50, ring at 09:50 and suppress the old alarm. If the reminder is cancelled instead, suppress it.
 
@@ -60,7 +60,7 @@ When a filter or a relevant event property changes, reconcile the watch schedule
 
 Show the event name and the occurrence’s start time on the ringing screen. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
 
-When the same occurrence has additional upcoming reminders, show their scheduled times on this screen, earliest first. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
+When the same occurrence has additional upcoming reminders, show their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
 
 ## CORE-008 Test reminder
 
@@ -90,7 +90,7 @@ Give manual Snooze and Dismiss distinct confirmation animations on the watch. Ap
 
 ## CORE-014 Alarm screen color (deferred)
 
-Use color on the ringing screen on color-capable watches. Keep event details and button actions legible on monochrome watches. The default palette and whether users can choose colors are open decisions.
+On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Whether users can override the colors remains open.
 
 ## CORE-015 Alarm backlight (deferred)
 
