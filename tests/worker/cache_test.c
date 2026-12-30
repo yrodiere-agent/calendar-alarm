@@ -51,7 +51,10 @@ int main(void) {
   stored[1] = (Reminder){.state = OFFLINE_CACHE, .deadline = 180};
   AppWorkerMessage update = {0};
   cache_changed(CACHE_CHANGED, &update);
-  assert(acknowledgements == 1 && launches == 0 && !timer);
+  assert(acknowledgements == 1 && launches == 0 && delay == 20000);
+  clock_seconds = 120;
+  scan(NULL);
+  assert(launches == 0 && floor_value == 120 && delay == 60000);
   // Calendar cancels the first entry while closed. The watch still has its old copy.
   clock_seconds = 150;
   connected = false;

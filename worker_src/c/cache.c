@@ -8,20 +8,26 @@ static void scan(void *unused) {
   uint32_t firing = timer_deadline;
   timer_deadline = 0;
   timer = NULL;
-  if (connection_service_peek_pebble_app_connection()) return;
+  bool connected = connection_service_peek_pebble_app_connection();
   uint32_t now = time(NULL), next = 0;
   uint32_t floor = persist_read_int(CONNECTED_THROUGH);
+  uint32_t retired = floor;
   bool launch = false;
   for (int i = 0; i < ROWS; i++) {
     Reminder row;
     if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) != sizeof(row) ||
         !offline_eligible(&row, floor) || row.deadline <= launched_through) continue;
     if (row.deadline <= now) {
-      launch = true;
-      if (row.deadline == firing) persist_write_int(OFFLINE_RING_DEADLINE, firing);
+      if (connected) {
+        if (row.deadline > retired) retired = row.deadline;
+      } else {
+        launch = true;
+        if (row.deadline == firing) persist_write_int(OFFLINE_RING_DEADLINE, firing);
+      }
     }
     else if (!next || row.deadline < next) next = row.deadline;
   }
+  if (retired > floor) persist_write_int(CONNECTED_THROUGH, retired);
   if (launch) {
     launched_through = now;
     worker_launch_app();
@@ -39,7 +45,9 @@ static void reschedule(void) {
 
 static void connection_changed(bool connected) {
   // Deadlines in the preceding connected interval belong to the phone.
-  if (!connected) persist_write_int(CONNECTED_THROUGH, time(NULL) - 1);
+  uint32_t last_connected = time(NULL) - 1;
+  if (!connected && last_connected > (uint32_t)persist_read_int(CONNECTED_THROUGH))
+    persist_write_int(CONNECTED_THROUGH, last_connected);
   reschedule();
 }
 
