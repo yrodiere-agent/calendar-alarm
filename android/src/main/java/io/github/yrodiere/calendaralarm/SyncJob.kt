@@ -156,7 +156,10 @@ class SyncJob : JobService() {
             val launchable = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             state.edit().remove("verifiedWatch").apply()
             if (!link.open(allowLaunch = launchable.isNotEmpty())) {
-                status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
+                val stale = WatchInventory.hasStaleFutureRows(known.all, desired, now) ||
+                    WatchInventory.hasStaleFutureRows(legacy.all, desired, now)
+                status(if (stale) "Offline cache has outdated reminders. Open Calendar Alarm on your watch before disconnecting to apply changes."
+                       else "${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
             state.edit().putString("verifiedWatch", watchId.takeIf { link.installation != null }).apply()

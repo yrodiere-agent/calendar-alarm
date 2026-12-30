@@ -6,6 +6,14 @@ import org.junit.Test
 import java.util.UUID
 
 class WatchInventoryTest {
+    @Test fun staleFutureCacheNeedsAnOpenSession() {
+        val saved = mapOf("config" to "settings", "42:200" to "pending:original")
+        assertEquals(false, WatchInventory.hasStaleFutureRows(saved, mapOf("42:200" to "original"), 100))
+        assertEquals(true, WatchInventory.hasStaleFutureRows(saved, mapOf("42:200" to "edited"), 100))
+        assertEquals(true, WatchInventory.hasStaleFutureRows(saved, emptyMap(), 100))
+        assertEquals(false, WatchInventory.hasStaleFutureRows(saved, emptyMap(), 200))
+    }
+
     @Test fun reconnectReplacementResetAndEdits() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val watches = List(2) { UUID.randomUUID().toString() }

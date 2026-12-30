@@ -21,6 +21,13 @@ internal class WatchInventory(context: Context, watchId: String) {
     }
 
     companion object {
+        fun hasStaleFutureRows(records: Map<String, *>, desired: Map<String, String>, now: Long) =
+            records.any { (key, value) ->
+                val deadline = key.substringAfter(':', "").toLongOrNull()
+                deadline != null && deadline > now && value is String &&
+                    value.removePrefix("pending:") != desired[key]
+            }
+
         fun delivery(records: SharedPreferences?, key: String, version: String, verified: Boolean): String {
             val receipt = records?.getString(key, null)
             return when {
