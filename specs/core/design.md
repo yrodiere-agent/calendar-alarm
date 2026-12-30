@@ -59,3 +59,9 @@ Each occurrence receives a locally persisted numeric ID. Recurring exceptions us
 Keep advance sync as the primary path so cached reminders can ring offline. Listen for the calendar provider’s `CalendarContract.ACTION_EVENT_REMINDER` as a second delivery opportunity. On receipt, query the provider for currently due, eligible reminders. Reuse the occurrence ID, original deadline and PebbleKit 2 acknowledgement path from advance sync so a repeated broadcast or concurrent sync respects the watch’s persisted reminder state. Delivery depends on the provider having the event, Android delivering the broadcast, and the watch being reachable. [Android CalendarContract](https://developer.android.com/reference/android/provider/CalendarContract#ACTION_EVENT_REMINDER)
 
 Verify with a connected watch showing its watchface and the phone in deep Doze. Add an event whose reminder is due in 15 minutes, confirm the watch has not cached it, and let the provider emit the real due-time broadcast. Record the scheduled deadline, broadcast receipt and watch alarm time. Repeat with the reminder already cached and check that it rings only once. Repeat with an excluded event and check that the watchface stays visible.
+
+## Alarm layout for CORE-007
+
+Use the SDK action bar for the Up and Down icons. Reserve `ACTION_BAR_WIDTH` for the current model, put “All day” before the date, and measure the title against the available text frame before falling back to the smaller bold font. The ring screen keeps its own text layers for the event and subsequent reminder times. [SDK ActionBarLayer](https://developer.repebble.com/docs/c/User_Interface/Layers/ActionBarLayer/)
+
+See the [paired-emulator verification report](verification-2026-12-30.md) for action-bar layouts, calendar edits in deep idle, and native Timeline delivery while the watchface remains visible.
