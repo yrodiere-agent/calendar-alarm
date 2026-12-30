@@ -11,8 +11,8 @@ android {
         applicationId 'io.github.yrodiere.calendaralarm'
         minSdk 35
         targetSdk 37
-        versionCode 3
-        versionName '1.2.0'
+        versionCode providers.gradleProperty('releaseVersionCode').getOrElse('1').toInteger()
+        versionName providers.gradleProperty('releaseVersion').getOrElse('0.0.0')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.androidTest.assets.srcDir '../tests/fixtures'

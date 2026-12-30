@@ -16,11 +16,8 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v4
-      - name: Check release version
-        run: |
-          version=$(jq -r .version pebble/package.json)
-          [[ "$GITHUB_REF_NAME" == "v$version" ]]
-          grep -Fxq "        versionName '$version'" android/build.gradle
+      - name: Derive package versions from the tag
+        run: scripts/release-version "$GITHUB_REF_NAME" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v5
       - name: Install Pebble SDK
         run: |

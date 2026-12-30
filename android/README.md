@@ -67,4 +67,6 @@ Attach **release.p12** to the **ANDROID_SIGNING** item with the field name **rel
 2. In the GitHub repository, open **Settings → Environments** and create an environment named **release**. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **tag** rule for `v*`.
 3. Under **Environment secrets**, add `OP_SERVICE_ACCOUNT_TOKEN` with the service-account token.
 
-After the release commit lands on main and its checks pass, push its version tag (for example, `v1.2.0`). GitHub Actions retrieves the keystore and password, signs the APK, verifies the APK signature, and publishes the APK and PBW together.
+After the release commit lands on main and its checks pass, push a tag such as `v1.2.0`. The tag sets the version displayed by Android and in the Pebble bundle. Use `vMAJOR.MINOR` or `vMAJOR.MINOR.PATCH`. Pebble firmware stores major and minor as bytes (0–255). The Android version code reserves four digits for the patch (0–9999). An omitted patch counts as zero, so use only one spelling for a given release. Increase the numeric version for each update. Ordinary development builds use 0.0.0.
+
+GitHub Actions retrieves the keystore and password, signs the APK, verifies its signature, and publishes the APK and PBW together.

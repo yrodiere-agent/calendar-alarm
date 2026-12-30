@@ -34,6 +34,11 @@ def build(ctx):
         for platform in ctx.env.TARGET_PLATFORMS:
             env = ctx.all_envs[platform]
             env.PROJECT_INFO = dict(env.PROJECT_INFO, images={'list': url, 'screenshot': url})
+    release_version = os.environ.get('CALENDAR_ALARM_VERSION')
+    if release_version:
+        for platform in ctx.env.TARGET_PLATFORMS:
+            env = ctx.all_envs[platform]
+            env.PROJECT_INFO = dict(env.PROJECT_INFO, versionLabel=release_version)
     ctx.load('pebble_sdk')
 
     build_worker = os.path.exists('worker_src')

@@ -5,6 +5,8 @@ set -euo pipefail
 : "${CALENDAR_ALARM_KEY_ALIAS:?Set the signing key alias}"
 : "${CALENDAR_ALARM_STORE_PASSWORD:?Set the keystore password}"
 : "${CALENDAR_ALARM_KEY_PASSWORD:?Set the key password}"
+: "${CALENDAR_ALARM_VERSION:?Load the release version from scripts/release-version}"
+: "${CALENDAR_ALARM_VERSION_CODE:?Missing release version code}"
 : "${ANDROID_HOME:?Set the Android SDK path}"
 root=$(cd "$(dirname "$0")/.." && pwd)
 destination=${1:?Supply a new output directory}
@@ -15,7 +17,7 @@ fi
 stage=$(mktemp -d "$(dirname "$destination")/.calendar-alarm-release.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 (cd "$root/pebble" && pebble build)
-gradle -p "$root/android" assembleRelease
+gradle -p "$root/android" assembleRelease -PreleaseVersion="$CALENDAR_ALARM_VERSION" -PreleaseVersionCode="$CALENDAR_ALARM_VERSION_CODE"
 signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
 "$signer" sign --ks "$CALENDAR_ALARM_KEYSTORE" --ks-key-alias "$CALENDAR_ALARM_KEY_ALIAS" \
     --ks-pass env:CALENDAR_ALARM_STORE_PASSWORD --key-pass env:CALENDAR_ALARM_KEY_PASSWORD \
