@@ -58,9 +58,19 @@ For CORE-004 and CORE-010, retain the firing deadline through the Android job an
 
 Use Android’s `AlarmManager.setAlarmClock` for the earliest upcoming eligible deadline. Replacing the same pending intent moves or cancels that alarm on edits. This user-visible system alarm can wake the phone from idle. Its receiver requests an expedited sync job, which re-reads the calendar before authorizing a watch launch. Re-arm the next deadline before attempting transport. Track acknowledged ring deliveries separately from acknowledged cache entries, so caching a future reminder never suppresses the phone trigger. Key 13 marks offline-cache entries. When a cached deadline arrives, the watch checks the Pebble app connection and defers to the phone while connected. The watch always handles its own snoozes. The calendar provider’s due-time broadcast also queues a fresh read, covering edits the advance job has not seen yet when the provider emits that signal.
 
-Verify from the watchface and from another watchapp that inserting, editing or deleting a future reminder, manual sync and reconnect cause no foreground change. With the phone in deep idle, let the first due reminder open the alarm, confirm the next reminder reached the cache, disconnect the phone and verify the second alarm rings offline. Repeat while connected to exercise simultaneous phone and watch triggers. Check watch boot separately.
+Verify from the watchface and from another watchapp that inserting, editing or deleting a future reminder, manual sync and reconnect cause no foreground change. With the phone in deep idle, let the first due reminder open the alarm, confirm the next reminder reached the cache, disconnect the phone and verify the second alarm rings offline. Repeat while connected to exercise simultaneous phone and watch triggers. For the reconnect check, edit a future event while disconnected. Reconnect from the watchface and verify the companion rereads the edit without manual sync. At the revised deadline, verify a single alarm with the updated details. Check watch boot separately.
 
 An offline watch only knows its last acknowledged schedule. An edit or cancellation after the last exchange can leave a stale cached wakeup. Verify suppression of a stale alarm when the phone is reachable, and distinguish this case from an offline watch ringing its last known deadline. A newly added reminder that never reached the watch requires phone connectivity at ring time.
+
+### Capacity and delivery confirmations for CORE-004, CORE-009 and CORE-010
+
+The current 24-record store shares space between future reminders, snoozes and handled history. Decouple admission of a live alarm from admission of future reminders. Preserve snoozes and the history needed to suppress replays. When offline coverage is limited, retain the earliest future deadlines first. If a previously confirmed reminder loses its place, invalidate its confirmation on the phone. Exercise a full store with no obsolete pending entry to cancel, deliver a due alarm, then verify the snoozes, duplicate suppression and Upcoming labels.
+
+Scope offline confirmations to the paired watch and its watchapp installation. On replacement or loss of app state, discard stale confirmations and refill at the next permitted exchange. Verify both a different watch and a fresh installation on the same watch. Ordinary reconnects must preserve valid confirmations and keep the current watch screen visible.
+
+### Synthetic reminder lifetime for CORE-008
+
+Bind the five-second test to the connection on which the user requested it. Invalidate outstanding test work on disconnect so a queued callback or retry cannot launch the test after reconnection. Verify a tap while offline and a disconnect halfway through the countdown, followed in each case by reconnect and a successful fresh test.
 
 ## Alarm layout for CORE-007
 

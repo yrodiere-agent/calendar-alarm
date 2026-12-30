@@ -40,7 +40,7 @@ The Android companion communicates through PebbleKit 2 with package-scoped permi
 
 ## CORE-005 Distribution
 
-**MVP** — Publish the Android companion and its compatible watchapp together in a tagged GitHub Release. From that release, a user can install the signed companion APK, install the matching emery-compatible PBW through the official Pebble Android app, grant calendar access and receive the CORE-001 test reminder. Verify installation and upgrade on the Pixel 9 Pro running Android 17. Include the supported Android versions, installation steps and the repository URL to add to Obtainium. A later companion release must install as an update over the earlier version.
+**MVP** — Publish the Android companion and its compatible watchapp together in a tagged GitHub Release. From that release, a user can install the signed companion APK, install the matching emery-compatible PBW through the official Pebble Android app, grant calendar access and receive the CORE-001 test reminder. Verify installation and upgrade on the Pixel 9 Pro running Android 17. Include the supported Android versions, installation steps and the repository URL to add to Obtainium. A later companion release must install as an update over the earlier version and preserve calendar selections and alarm settings.
 
 Users can obtain both the Android companion and its compatible Pebble watchapp from the selected release channel. Prefer Google Play, then the main F-Droid repository, when publishing requires neither a publisher fee nor admission approval. Otherwise distribute project releases with Android updates available through Obtainium.
 
@@ -64,17 +64,17 @@ When the same occurrence has additional upcoming reminders, show their scheduled
 
 ## CORE-008 Test reminder
 
-The Android companion offers a Test reminder button that works without calendar access. Once connected, it schedules a reminder titled “Test reminder” five seconds ahead through the normal watch alarm path and reports whether the watch confirmed it. The test leaves the phone calendar untouched.
+The Android companion offers a Test reminder button that works without calendar access. When pressed with the watch connected, it schedules a reminder titled “Test reminder” five seconds ahead through the normal watch alarm path and reports whether the watch confirmed it. If the watch is disconnected when the button is pressed, report “Watch disconnected” immediately. If it disconnects during the countdown, report that the test expired. In both cases the user can retry, and reconnecting must never ring that test. The test leaves the phone calendar untouched.
 
 ## CORE-009 Android settings
 
-Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. Show the calendar sync status and Sync now action on Upcoming. Keep the synthetic Test reminder action and its result on Settings. In a follow-up, Upcoming must show at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Display the list limit on the screen.
+Provide top-level navigation for Settings, Calendars and Upcoming. Calendar selection belongs on the Calendars screen. Show the calendar sync status and Sync now action on Upcoming. Keep the synthetic Test reminder action and its result on Settings. In a follow-up, Upcoming must show at most the next 20 eligible reminders, ordered by earliest deadline, with the event title and reminder time. Label each reminder “Not sent” before its current version has been transmitted, “Awaiting confirmation” when delivery is uncertain, and “Sent to watch” once the watch acknowledges that version. Delivery labels refer to the current watch. After replacing the watch or reinstalling or resetting its app, show “Sent to watch” only for reminders confirmed on that installation. Display the list limit on the screen.
 
 Use Material Design controls in the Android companion. Display snooze, unanswered timeout and catch-up as readable durations. Users can choose hours, minutes and seconds, save their choice or cancel without changing the setting.
 
 ## CORE-010 Phone-triggered alarms and offline delivery
 
-At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Event Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder it successfully cached. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal.
+At an eligible reminder’s deadline, the phone triggers the alarm on the connected watch, including when the phone is in deep Doze. The alarm may bring Event Alarm to the foreground. Show the alarm immediately and use that same session to refresh the watch’s upcoming reminders. If the phone subsequently disconnects, the watch must ring for the next reminder confirmed for offline delivery. A phone trigger and a cached wakeup for the same reminder produce one alarm and preserve any snooze or dismissal. A connected alarm must still ring at its deadline when the watch cannot accept more upcoming reminders. Preserve active snoozes and give the soonest remaining reminders priority for offline delivery.
 
 ## CORE-011 Supported devices
 
