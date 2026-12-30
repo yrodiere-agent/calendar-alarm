@@ -34,6 +34,43 @@ class CompanionActivityTest {
         }
     }
 
+    @Test fun settingsLinksMismatchedAndLegacyWatchappsToTheCompanionRelease() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName!!
+        val status = context.getSharedPreferences("status", 0)
+        val releases = "https://github.com/yrodiere/calendar-alarm/releases"
+        val expected = if (version == "0.0.0") releases else "$releases/tag/v$version"
+        val monitor = instrumentation.addMonitor(
+            IntentFilter(android.content.Intent.ACTION_VIEW).apply {
+                addDataScheme("https")
+                addDataAuthority("github.com", null)
+                addDataPath(android.net.Uri.parse(expected).path!!, android.os.PatternMatcher.PATTERN_LITERAL)
+            }, ActivityResult(Activity.RESULT_CANCELED, null), true)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    fun links(): List<View> {
+                        val matches = arrayListOf<View>()
+                        activity.window.decorView.findViewsWithText(matches, "Open GitHub release", View.FIND_VIEWS_WITH_TEXT)
+                        return matches.filter { it.isShown }
+                    }
+                    assertTrue(links().isEmpty())
+                    for (installed in listOf("0.1.0", "")) {
+                        status.edit().putString("watchRelease", installed).commit()
+                        links().single().performClick()
+                    }
+                    assertEquals(2, monitor.hits)
+                    status.edit().putString("watchRelease", version).commit()
+                    assertTrue(links().isEmpty())
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            status.edit().remove("watchRelease").commit()
+        }
+    }
+
     @Test fun launcherAndSettingsReflectBatteryExemption() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

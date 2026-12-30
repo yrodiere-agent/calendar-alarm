@@ -42,6 +42,10 @@ The Android companion communicates through PebbleKit 2 with package-scoped permi
 
 Users can obtain both the Android companion and its compatible Pebble watchapp from the selected release channel. Prefer Google Play, then the main F-Droid repository, when publishing requires neither a publisher fee nor admission approval. Otherwise distribute project releases with Android updates available through Obtainium.
 
+Testers can opt into GitHub prereleases in Obtainium and install the matching PBW from the same tag. The Pebble Appstore and default Obtainium feed carry stable releases. For a single target version, users can upgrade in place through numbered betas, numbered release candidates, and the final stable APK.
+
+When the Android companion opens, check the connected watchapp release independently of calendar permission. At the top of Settings, show differing versions (or an older watchapp that cannot report its version) and link to the companion’s matching GitHub release for the PBW. Matching versions need no warning.
+
 ## CORE-006 Reminder filters
 
 **After MVP** — The first version includes reminders from visible calendars regardless of attendance, duration type or availability.
