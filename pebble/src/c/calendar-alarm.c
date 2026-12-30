@@ -15,7 +15,7 @@ static GBitmap *snooze_icon, *dismiss_icon;
 static char start_text[40];
 static bool phone_session;
 static uint32_t close_after;
-enum { INSTALLATION_KEY = 14 };
+enum { INSTALLATION_KEY = 14, CACHE_REVISION_KEY = 15 };
 static uint32_t installation;
 static AppTimer *confirmation;
 static bool dismissed;
@@ -283,6 +283,7 @@ static void acknowledge_request(uint32_t request) {
   DictionaryIterator *reply;
   if (app_message_outbox_begin(&reply) == APP_MSG_OK) {
     dict_write_uint32(reply, MESSAGE_KEY_Applied, request);
+    dict_write_uint32(reply, MESSAGE_KEY_CacheRevision, persist_read_int(CACHE_REVISION_KEY));
     dict_write_uint32(reply, MESSAGE_KEY_CacheCapacity, cache_capacity(rows, time(NULL)));
     if (installation) dict_write_uint32(reply, MESSAGE_KEY_Installation, installation);
     app_message_outbox_send();
@@ -349,6 +350,11 @@ static void receive(DictionaryIterator *d, void *ctx) {
     Tuple *title = dict_find(d, MESSAGE_KEY_Title);
     if (!title || title->type != TUPLE_CSTRING || title->length < 2 ||
         title->length > sizeof(r->title)) return;
+    if (!matches && r->state == OFFLINE_CACHE) {
+      // Advance first: a failed row write may cause a harmless extra cache refresh.
+      uint32_t revision = (uint32_t)persist_read_int(CACHE_REVISION_KEY) + 1;
+      if (persist_write_int(CACHE_REVISION_KEY, revision) != (int)sizeof(revision)) return;
+    }
     apply_deadline(r, occ, deadline);
     r->color = dict_find(d, MESSAGE_KEY_Color) ? 0x1000000 | integer(d, MESSAGE_KEY_Color) : 0;
     r->end = integer(d, MESSAGE_KEY_EventEnd);

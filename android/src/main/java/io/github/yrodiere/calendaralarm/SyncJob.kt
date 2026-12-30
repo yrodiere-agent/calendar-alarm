@@ -158,10 +158,9 @@ class SyncJob : JobService() {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
-            inventory.identify(link.installation)
             state.edit().putString("verifiedWatch", watchId.takeIf { link.installation != null }).apply()
             val previousConfig = known.getString("config", "").orEmpty()
-            val obsolete = (known.all.keys + legacy.all.keys) - "installation" - "config" - retained
+            val obsolete = (known.all.keys + legacy.all.keys) - "installation" - "cacheRevision" - "config" - retained
             val due = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             fun cancel(key: String) {
                 val (id, deadline) = key.split(':')

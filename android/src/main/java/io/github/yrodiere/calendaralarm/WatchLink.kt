@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.atomic.AtomicInteger
 
-internal class WatchLink(context: Context, private val targets: List<WatchIdentifier>? = null) : AutoCloseable {
+internal class WatchLink(private val context: Context, private val targets: List<WatchIdentifier>? = null) : AutoCloseable {
     private val sender = DefaultPebbleSender(context)
     private val picker = DefaultPebbleAndroidAppPicker.getInstance(context).apply { enableAutoSelect = false }
 
@@ -28,7 +28,7 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
         private set
 
     companion object {
-        private data class Reply(val watch: String, val capacity: Int?, val installation: Long?)
+        private data class Reply(val watch: String, val capacity: Int?, val installation: Long?, val revision: Long?)
         val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
         private const val PHONE = "coredevices.coreapp"
         private val transmissionTimeout = 12.seconds
@@ -39,8 +39,8 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
         private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
         private val pending = ConcurrentHashMap<Int, Channel<Reply>>()
 
-        fun applied(request: Int, watch: String, capacity: Int?, installation: Long?) {
-            pending[request]?.trySend(Reply(watch, capacity, installation))
+        fun applied(request: Int, watch: String, capacity: Int?, installation: Long?, revision: Long?) {
+            pending[request]?.trySend(Reply(watch, capacity, installation, revision))
         }
 
         fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
@@ -86,6 +86,9 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
                     if (!outstanding.remove(reply.watch)) continue
                     check(installation == null || installation == reply.installation) { "Watch installation changed during sync" }
                     installation = reply.installation
+                    val inventory = WatchInventory(context, reply.watch)
+                    inventory.identify(installation)
+                    inventory.reconcileRevision(reply.revision)
                     if (reply.capacity != null) capacity = minOf(capacity, reply.capacity.coerceAtLeast(0))
                 }
             }

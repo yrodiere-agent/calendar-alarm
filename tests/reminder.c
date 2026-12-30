@@ -44,6 +44,13 @@ int main(void) {
   assert(cache_capacity(rows, now) == 0);
   rows[0] = (Reminder){.state = OFFLINE_CACHE, .deadline = deadline};
   assert(cache_capacity(rows, now) == 1);
+  for (int j = 0; j < ROWS; j++) {
+    rows[j] = (Reminder){.occurrence = j + 1, .deadline = deadline + CACHE_ROWS - j,
+                         .state = j < CACHE_ROWS ? OFFLINE_CACHE : SNOOZED};
+  }
+  assert(admission_slot(rows, 77, now, now, true) == 0);
+  assert(admission_slot(rows, 77, now, now, false) == -1);
+  assert(admission_slot(rows, 2, rows[1].deadline, now, true) == 1);
   Handled history[HISTORY_SIZE] = {{42, deadline}};
   assert(already_handled(history, 42, deadline));
   assert(already_handled(history, 42, deadline - 1));

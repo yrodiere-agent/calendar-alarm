@@ -25,17 +25,19 @@ static inline unsigned cache_capacity(Reminder rows[ROWS], uint32_t now) {
 }
 
 static inline int admission_slot(Reminder rows[ROWS], uint32_t occ, uint32_t deadline, uint32_t now, bool live) {
-  int slot = -1;
+  int slot = -1, latest = -1;
   for (int i = 0; i < ROWS; i++) {
     if (rows[i].occurrence == occ && rows[i].deadline == deadline && rows[i].state) {
       slot = i;
       break;
     }
     if (!live && i >= CACHE_ROWS) continue;
+    if (live && rows[i].state == OFFLINE_CACHE && rows[i].deadline > now &&
+        (latest < 0 || rows[i].deadline > rows[latest].deadline)) latest = i;
     if (slot < 0 && (reusable(&rows[i], now) || (rows[i].state == HANDLED &&
         occ == UINT32_MAX && rows[i].occurrence == occ && deadline > rows[i].deadline))) slot = i;
   }
-  return slot;
+  return slot >= 0 ? slot : latest;
 }
 
 static inline bool pending(const Reminder *r) {

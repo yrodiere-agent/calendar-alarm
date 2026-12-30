@@ -11,6 +11,15 @@ internal class WatchInventory(context: Context, watchId: String) {
         check(records.edit().clear().putLong("installation", installation ?: 0).commit())
     }
 
+    fun reconcileRevision(revision: Long?) {
+        if (revision == null || revision == records.getLong("cacheRevision", 0)) return
+        val changes = records.edit()
+        for ((key, row) in records.all) {
+            if (row is String && row.startsWith("{")) changes.putString(key, "pending:$row")
+        }
+        check(changes.putLong("cacheRevision", revision).commit())
+    }
+
     companion object {
         fun delivery(records: SharedPreferences?, key: String, version: String, verified: Boolean): String {
             val receipt = records?.getString(key, null)
