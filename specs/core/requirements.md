@@ -83,3 +83,23 @@ Ship the watchapp for Pebble 2 Duo, Pebble Round 2 and Pebble Time 2. Add later 
 ## CORE-012 Companion battery exemption
 
 On foreground launch, request Android’s battery optimization exemption for the companion if it lacks it. Declining keeps the app usable. Settings shows the current exemption status independently of calendar permission and offers a retry button while the companion is not exempt.
+
+## CORE-013 Snooze and dismiss animations (deferred)
+
+Give manual Snooze and Dismiss distinct confirmation animations on the watch. Apply the action on the button press. Preserve the CORE-003 transition to the watchface or the next due alarm without requiring another input.
+
+## CORE-014 Alarm screen color (deferred)
+
+Use color on the ringing screen on color-capable watches. Keep event details and button actions legible on monochrome watches. The default palette and whether users can choose colors are open decisions.
+
+## CORE-015 Alarm backlight (deferred)
+
+Provide backlight behavior that makes a ringing alarm readable in the dark. Decide when the light turns on, how long it stays on, and whether users can change that behavior.
+
+## CORE-016 Alarm vibration (deferred)
+
+Define the duration and intensity of vibration pulses while an alarm rings, within the controls available on each supported watch. Decide which characteristics users can adjust. Snoozing or dismissing the alarm must stop its vibration immediately.
+
+## CORE-017 App metadata and developer attribution (deferred)
+
+Use the project’s approved app names and developer attribution in the Pebble and Android packages and their distribution listings. Verify the developer name shown by the official Pebble app after sideloading the PBW. Replace the current “MakeAwesomeHappen” attribution once the public developer name is chosen.
