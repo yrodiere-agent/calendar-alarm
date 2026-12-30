@@ -88,10 +88,16 @@ time.sleep(max(0, cached["2"] + 3 - time.time()))
 assert_watchface(face, "connected-cache")
 # The phone can still authorize this exact identity when the calendar confirms it.
 pebble("install")
-send(cached)
+send({**cached, "14": 1})
 time.sleep(1)
 expect_alarm("phone-triggered", "Orbit review")
 pebble("emu-button", "click", "down")
+# Retry the exact live signal as if its acknowledgement had been lost.
+pebble("install")
+send({**cached, "14": 1})
+pebble("send-app-message", "--uint", "0=1", "11=1")
+time.sleep(3)
+assert_watchface(face, "retried-live")
 
 # Late delivery at the occurrence end must remain silent, even with live authorization.
 pebble("install")
