@@ -45,6 +45,11 @@ rejections = Queue()
 messages.register_handler("nack", lambda tx, app: rejections.put(tx) if app == alarm else None)
 probe = messages.send_message(alarm, {0: Uint32(1), 9: Uint32(124)})
 assert rejections.get(timeout=5) == probe, "Expected a closed-watchapp response to the cancellation sync probe"
+# Even an explicit cancellation packet for the stored identity cannot reach
+# the closed watchapp. The worker must leave this stale copy silent on its own.
+cancel = messages.send_message(alarm, {0: Uint32(1), 1: Uint32(deadline),
+                                      2: Uint32(deadline), 4: Uint32(1)})
+assert rejections.get(timeout=5) == cancel, "Expected the cancellation to remain pending"
 time.sleep(max(0, deadline + 3 - time.time()))
 assert foreground() == sentinel, states
 assert all(name == "AppRunStateStart" and app == sentinel for name, app in states), states
