@@ -308,6 +308,7 @@ static void acknowledge_request(uint32_t request, const Tuple *agenda) {
     dict_write_uint32(reply, MESSAGE_KEY_CacheRevision, persist_read_int(CACHE_REVISION_KEY));
     dict_write_uint32(reply, MESSAGE_KEY_CacheCapacity, cache_capacity(rows, time(NULL)));
     if (installation) dict_write_uint32(reply, MESSAGE_KEY_Installation, installation);
+    dict_write_cstring(reply, MESSAGE_KEY_ReleaseVersion, CALENDAR_ALARM_RELEASE);
     dict_write_uint32(reply, MESSAGE_KEY_AgendaCapacity, AGENDA_BYTES);
     if (agenda && agenda->type == TUPLE_BYTE_ARRAY && agenda->length <= AGENDA_BYTES)
       dict_write_data(reply, MESSAGE_KEY_Agenda, agenda->value->data, agenda->length);
@@ -493,7 +494,7 @@ int main(void) {
   tick_timer_service_subscribe(SECOND_UNIT, tick);
   app_worker_message_subscribe(worker_message);
   app_message_register_inbox_received(receive);
-  app_message_open(64 + AGENDA_BYTES, 80 + AGENDA_BYTES);
+  app_message_open(64 + AGENDA_BYTES, 112 + AGENDA_BYTES);
   if (reconcile(false)) {
     window_stack_push(window, true);
     app_event_loop();

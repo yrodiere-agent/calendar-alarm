@@ -26,6 +26,7 @@ class SyncJob : JobService() {
         private const val PERIODIC = 2
         private const val NOW = 3
         private const val DUE = 5
+        private const val CHECK_VERSION = 6
         private val executor = Executors.newSingleThreadExecutor()
 
         private val Context.scheduler get() = requireNotNull(getSystemService(JobScheduler::class.java))
@@ -55,6 +56,10 @@ class SyncJob : JobService() {
             c.scheduler.schedule(job(c, NOW).setExtras(extras).setOverrideDeadline(0).build())
         }
 
+        fun checkVersion(c: Context) {
+            c.scheduler.schedule(job(c, CHECK_VERSION).setOverrideDeadline(0).build())
+        }
+
         fun deadline(c: Context, at: Long) {
             val signal = JobWorkItem(Intent().putExtra(DeadlineReceiver.DEADLINE, at))
             if (c.scheduler.enqueue(job(c, DUE).setExpedited(true).build(), signal) != JobScheduler.RESULT_SUCCESS)
@@ -82,6 +87,8 @@ class SyncJob : JobService() {
                         params.completeWork(signal)
                         signal = params.dequeueWork()
                     }
+                } else if (params.jobId == CHECK_VERSION) {
+                    checkWatchVersion()
                 } else synchronize(params.extras.getBoolean("resend"))
             } catch (stopped: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -112,6 +119,23 @@ class SyncJob : JobService() {
         check(commit()) { "Could not save sync progress" }
     }
 
+    private fun connectedWatchId(): String? {
+        val id = PebbleKitProviderContract.ConnectedWatch.ID
+        return contentResolver.query(connectedWatches, arrayOf(id), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(id)) else null
+        }
+    }
+
+    private fun checkWatchVersion() {
+        val watch = connectedWatchId() ?: return
+        WatchLink(this, listOf(WatchIdentifier(watch))).use { link ->
+            link.open(allowLaunch = true)
+            // An acknowledged handshake without a version identifies a legacy watchapp.
+            status(link.releaseVersion.orEmpty(), "watchRelease")
+            link.apply(mapOf(WatchProtocol.FINISH to WatchLink.number(1)))
+        }
+    }
+
     private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
         val calendarAccess = checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -135,8 +159,7 @@ class SyncJob : JobService() {
             snapshot.put(row)
         }
         state.edit().putString("upcoming", snapshot.toString()).apply()
-        val watchId = contentResolver.query(connectedWatches, arrayOf(PebbleKitProviderContract.ConnectedWatch.ID),
-            null, null, null)?.use { if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(PebbleKitProviderContract.ConnectedWatch.ID)) else null }
+        val watchId = connectedWatchId()
         state.edit().apply {
             if (watchId == null || state.getString("currentWatch", null) != watchId) remove("verifiedWatch")
             if (watchId != null) putString("currentWatch", watchId)

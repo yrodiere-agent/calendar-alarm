@@ -17,6 +17,10 @@ After a normal companion sync, select **calendar_alarm/event** in the Pebble mob
 
 Only events starting in the next 24 hours appear. Events are ordered by their next reminder. After the last reminder rings or is dismissed, its event keeps that reminder’s place until the event starts. The **start** field stays available and **reminder** becomes empty. Each completed sync replaces the agenda from the companion’s filtered calendar scan, including edits and cancellations. Between syncs, the plugin advances through the events already received.
 
+When you open the Android companion, it checks the connected watchapp and may briefly open it. If the versions differ, use **Open GitHub release** at the top of Settings and download **calendar-alarm.pbw**.
+
+To test a beta, enable **Include prereleases** for Calendar Alarm in Obtainium. Download the PBW from the same GitHub tag and open it in the official Pebble app. The Pebble Appstore listing carries stable releases.
+
 ## Install from a release
 
 Use Android 15 or later and a Pebble 2 Duo, Pebble Round 2, or Pebble Time 2. Open the [tagged releases](https://github.com/yrodiere/calendar-alarm/releases) and download the APK and PBW from the same tag. Open the APK and, if Android asks, allow the installer under **Install unknown apps**. Open the PBW in the official Pebble app and allow the companion to exchange messages. Open Calendar Alarm Companion for Pebble, grant Calendar access, then use **Settings → Test reminder** to check the connection.

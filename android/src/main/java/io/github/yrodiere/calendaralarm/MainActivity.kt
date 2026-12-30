@@ -46,6 +46,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var testResult: TextView
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> showStatus() }
 
+    private lateinit var versionWarning: LinearLayout
+    private lateinit var versionMessage: TextView
+    private val companionVersion by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     private lateinit var batteryStatus: TextView
     private lateinit var exemptionButton: MaterialButton
     private var promptedThisVisit = false
@@ -152,6 +155,11 @@ class MainActivity : AppCompatActivity() {
         syncStatus?.text = status.getString("message", "Reading calendar…")
         if (page == Page.UPCOMING) showUpcoming()
         if (page != Page.SETTINGS) return
+        val installed = status.getString("watchRelease", null)
+        versionWarning.visibility = if (installed != null && installed != companionVersion) View.VISIBLE else View.GONE
+        versionMessage.text = if (installed.isNullOrEmpty())
+            "The watchapp does not report its version. Install the PBW for companion $companionVersion."
+        else "Watchapp $installed differs from companion $companionVersion. Install the matching PBW."
         val result = status.getString("testResult", "").orEmpty()
         testResult.text = result
         testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
@@ -193,6 +201,8 @@ class MainActivity : AppCompatActivity() {
             status.edit().remove("verifiedWatch").apply()
             if (hasCalendarAccess()) SyncJob.request(this)
         }
+        status.edit().remove("watchRelease").apply()
+        SyncJob.checkVersion(this)
         status.registerOnSharedPreferenceChangeListener(listener)
         showStatus()
     }
@@ -347,6 +357,18 @@ class MainActivity : AppCompatActivity() {
             }
             Page.SETTINGS -> Unit
         }
+        versionWarning = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        form.addView(versionWarning)
+        versionMessage = label(versionWarning, "", MaterialR.style.TextAppearance_Material3_BodyLarge)
+        versionWarning.addView(button("Open GitHub release", MaterialR.attr.materialButtonOutlinedStyle) {
+            val releases = "https://github.com/yrodiere/calendar-alarm/releases"
+            val url = if (companionVersion == "0.0.0") releases else "$releases/tag/v$companionVersion"
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "Open $url in a browser", Toast.LENGTH_LONG).show()
+            }
+        })
         form.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { TestReminder.start(applicationContext) },
             LinearLayout.LayoutParams(-2, -2))
         testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)

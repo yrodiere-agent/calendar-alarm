@@ -36,7 +36,8 @@ class WatchListener : BasePebbleListenerService() {
         val revision = data[WatchProtocol.CACHE_REVISION.toUInt()] as? PebbleDictionaryItem.UInt32
         val agenda = data[WatchProtocol.AGENDA_CAPACITY.toUInt()] as? PebbleDictionaryItem.UInt32
         WatchLink.applied(token.value.toInt(), watch.value, capacity?.value?.toInt(), installation?.value?.toLong(), revision?.value?.toLong(),
-            (agenda?.value?.toLong() ?: 0) >= Agenda.BYTES)
+            (agenda?.value?.toLong() ?: 0) >= Agenda.BYTES,
+            (data[WatchProtocol.RELEASE_VERSION.toUInt()] as? PebbleDictionaryItem.Text)?.value)
         return ReceiveResult.Ack
     }
 }
