@@ -90,7 +90,7 @@ Give manual Snooze and Dismiss distinct confirmation animations on the watch. Ap
 
 ## CORE-014 Alarm screen color
 
-On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Whether users can override the colors remains open.
+On color-capable watches, match the ringing screen background to the Android event color when available, falling back to the calendar color and then to a default background. Adjust the text color for contrast against the displayed background. Keep event details and button actions legible on both color and monochrome watches. Colors follow the event automatically with no manual override.
 
 ## CORE-015 Alarm backlight
 
@@ -100,6 +100,6 @@ Light the display when an alarm becomes visible, including after snooze. Use the
 
 Use the firmware double pulse every three seconds while an alarm rings. The public watch API supports custom on/off durations. The pulse pattern and which timing controls to expose remain open for hardware review. Snoozing or dismissing the alarm must stop its vibration immediately.
 
-## CORE-017 App metadata and developer attribution (deferred)
+## CORE-017 App metadata and developer attribution
 
-Use the project’s approved app names and developer attribution in the Pebble and Android packages and their distribution listings. Verify the developer name shown by the official Pebble app after sideloading the PBW. Replace the current “MakeAwesomeHappen” attribution once the public developer name is chosen.
+Use the project’s approved app names and developer attribution in the Pebble and Android packages and their distribution listings. Verify the developer name shown by the official Pebble app after sideloading the PBW. Credit yrodiere. The public description must explain device compatibility and the hobby project’s support and contribution policy.

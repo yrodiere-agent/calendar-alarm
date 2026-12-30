@@ -1,6 +1,7 @@
 {
   "name": "event-alarm",
-  "author": "MakeAwesomeHappen",
+  "author": "yrodiere",
+  "description": "Persistent calendar alarms for Android 15 or later and Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. iPhone and older Pebbles are unsupported. This is a hobby project with no support service. If you need a fix, contributions are welcome. Reviews may take time.",
   "version": "1.2.0",
   "keywords": ["pebble-app"],
   "license": "Apache-2.0",

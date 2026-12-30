@@ -1,5 +1,7 @@
 # event-alarm
 
+Persistent calendar alarms for Android 15 or later and Pebble Time 2, Pebble Round 2, or Pebble 2 Duo. iPhone and older Pebbles are unsupported. This is a hobby project with no support service. If you need a fix, contributions are welcome. Reviews may take time.
+
 event-alarm is a Pebble watchapp for persistent, vibrating calendar reminders. The phone triggers connected alarms at their deadlines. During an alarm it refreshes the watch’s cache so subsequent reminders can ring offline. The watch schedules its own snoozes. The [Android companion](android/) reads calendar reminders and synchronizes them through the official Pebble mobile app. The developer connection can also send synthetic reminders.
 
 ## Install from a release
