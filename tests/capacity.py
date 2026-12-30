@@ -23,9 +23,12 @@ def apply(token, fields):
     messages.send_message(alarm, {0: Uint32(1), 9: Uint32(token), **fields})
     reply = acks.get(timeout=5)
     assert reply[10] == token, reply
-    return reply[16]
+    return reply
 
-capacity = apply(200, {})
+first = apply(198, {17: Uint32(1234)})
+assert first[17] != 0
+assert apply(199, {17: Uint32(5678)})[17] == first[17]
+capacity = first[16]
 now = int(time.time())
 assert 0 <= capacity <= 24
 for index in range(capacity):

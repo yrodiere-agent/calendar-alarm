@@ -12,6 +12,8 @@ static GBitmap *snooze_icon, *dismiss_icon;
 static char start_text[40];
 static bool phone_session;
 static uint32_t close_after;
+enum { INSTALLATION_KEY = 14 };
+static uint32_t installation;
 static int ringing = -1;
 static uint32_t expires, next_buzz;
 static time_t armed;
@@ -179,6 +181,7 @@ static void acknowledge_request(uint32_t request) {
   if (app_message_outbox_begin(&reply) == APP_MSG_OK) {
     dict_write_uint32(reply, MESSAGE_KEY_Applied, request);
     dict_write_uint32(reply, MESSAGE_KEY_CacheCapacity, cache_capacity(rows, time(NULL)));
+    if (installation) dict_write_uint32(reply, MESSAGE_KEY_Installation, installation);
     app_message_outbox_send();
   }
 }
@@ -203,6 +206,9 @@ static void worker_message(uint16_t type, AppWorkerMessage *message) {
 
 static void receive(DictionaryIterator *d, void *ctx) {
   if (integer(d, MESSAGE_KEY_Version) != 1) return;
+  uint32_t candidate = integer(d, MESSAGE_KEY_Installation);
+  if (!installation && candidate && persist_write_int(INSTALLATION_KEY, candidate) == (int)sizeof(candidate))
+    installation = candidate;
   if (phone_session) close_after = time(NULL) + 15;
   if (integer(d, MESSAGE_KEY_Finish)) {
     if (phone_session) close_after = time(NULL) + 1;
@@ -298,6 +304,7 @@ static void tick(struct tm *t, TimeUnits units) { reconcile(false); }
 static void wake(WakeupId id, int32_t cookie) { armed = 0; reconcile(false); }
 
 int main(void) {
+  installation = persist_read_int(INSTALLATION_KEY);
   for (int i = 0; i < ROWS; i++) persist_read_data(FIRST_ROW+i, &rows[i], sizeof(Reminder));
   persist_read_data(SETTINGS, &settings, sizeof(settings));
   if (persist_exists(WAKE_ID)) wakeup_query(persist_read_int(WAKE_ID), &armed);

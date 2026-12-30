@@ -9,6 +9,8 @@ import android.os.Looper
 import android.os.PersistableBundle
 import android.provider.CalendarContract
 import android.util.Log
+import io.rebble.pebblekit2.PebbleKitProviderContract
+import io.rebble.pebblekit2.common.model.WatchIdentifier
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
@@ -27,17 +29,20 @@ class SyncJob : JobService() {
         private val Context.scheduler get() = requireNotNull(getSystemService(JobScheduler::class.java))
         private fun job(c: Context, id: Int) = JobInfo.Builder(id, ComponentName(c, SyncJob::class.java))
 
+        private val connectedWatches = PebbleKitProviderContract.ConnectedWatch.getContentUri("coredevices.coreapp")
+
         private fun observe(c: Context) {
             val trigger = JobInfo.TriggerContentUri(CalendarContract.CONTENT_URI,
                 JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS)
             c.scheduler.schedule(job(c, CHANGES).addTriggerContentUri(trigger)
+                .addTriggerContentUri(JobInfo.TriggerContentUri(connectedWatches, JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS))
                 .setTriggerContentUpdateDelay(Duration.ofSeconds(1).toMillis())
                 .setTriggerContentMaxDelay(Duration.ofSeconds(3).toMillis()).build())
         }
 
         fun enable(c: Context) {
             if (c.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return
-            if (c.scheduler.getPendingJob(CHANGES) == null) observe(c)
+            if (c.scheduler.getPendingJob(CHANGES)?.triggerContentUris?.none { it.uri == connectedWatches } != false) observe(c)
             if (c.scheduler.getPendingJob(PERIODIC) == null)
                 c.scheduler.schedule(job(c, PERIODIC).setPeriodic(Duration.ofMinutes(15).toMillis()).setPersisted(true).build())
             request(c)
@@ -115,40 +120,43 @@ class SyncJob : JobService() {
         if (expired.isNotEmpty()) delivered.edit().apply { expired.forEach { remove(it) } }.store()
         val byDeadline = desired.entries.sortedBy { it.key.substringAfter(':').toLong() }
         val (elapsed, upcoming) = byDeadline.partition { it.key.substringAfter(':').toLong() <= now }
-        val known = getSharedPreferences("watch", 0)
+        DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
+        val watchId = contentResolver.query(connectedWatches, arrayOf(PebbleKitProviderContract.ConnectedWatch.ID),
+            null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val state = getSharedPreferences("status", 0)
+        state.edit().putString("currentWatch", watchId).apply()
+        if (watchId == null) {
+            status("Watch disconnected")
+            return
+        }
+        val known = getSharedPreferences("watch.$watchId", 0)
 
         fun canLaunch(key: String) = DeliveryOrder.canLaunch(
             cached = known.getString(key, "")?.startsWith("{") == true,
             live = key.substringAfter(':').toLong() == firing,
             attempted = delivered.contains("attempt:$key")
         )
-        val due = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
-        DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val settings = getSharedPreferences("settings", 0)
         val snooze = AlarmInterval.SNOOZE.secondsIn(settings).toLong()
         val timeout = AlarmInterval.AUTO_SNOOZE_TIMEOUT.secondsIn(settings).toLong()
         val catchup = AlarmInterval.CATCHUP.secondsIn(settings).toLong()
         val intervals = "$snooze:$timeout:$catchup"
-        val previousConfig = known.getString("config", "").orEmpty()
         val cache = upcoming.take(OFFLINE_LIMIT)
         val retained = (elapsed + cache).map { it.key }.toSet()
-        val obsolete = known.all.keys - "config" - retained
-        val changed = obsolete.isNotEmpty() || cache.any { (key, row) -> row != known.getString(key, "") }
-        if (due.isEmpty() && !resend && !changed && (intervals == previousConfig || (desired.isEmpty() && previousConfig.isEmpty()))) {
-            status("${desired.size} calendar reminders · schedule current")
-            return
-        }
         status("${desired.size} calendar reminders · connecting to watch")
-        WatchLink(this).use { link ->
-            val allowLaunch = due.isNotEmpty()
-            for ((key, _) in due) {
-                if (known.contains(key))
-                    delivered.edit().putBoolean("attempt:$key", true).store()
-            }
-            if (!link.open(allowLaunch = allowLaunch)) {
+        WatchLink(this, listOf(WatchIdentifier(watchId))).use { link ->
+            val launchable = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
+            if (!link.open(allowLaunch = launchable.isNotEmpty())) {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
+            val identity = link.installation
+            if (identity == null || known.getLong("installation", 0) != identity) {
+                known.edit().clear().putLong("installation", identity ?: 0).store()
+            }
+            val previousConfig = known.getString("config", "").orEmpty()
+            val obsolete = known.all.keys - "installation" - "config" - retained
+            val due = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             fun cancel(key: String) {
                 val (id, deadline) = key.split(':')
                 val row = JSONObject().put("id", id.toLong()).put("due", deadline.toLong())
@@ -162,6 +170,8 @@ class SyncJob : JobService() {
                 },
                 cancel = ::cancel,
                 ring = { (key, row) ->
+                    if (known.getString(key, "")?.startsWith("{") == true)
+                        delivered.edit().putBoolean("attempt:$key", true).store()
                     if (!known.contains(key)) known.edit().putString(key, "ring-pending").store()
                     link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.RING_NOW to WatchLink.number(1)))
                     known.edit().putString(key, row).store()

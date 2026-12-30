@@ -20,11 +20,15 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
     private val sender = DefaultPebbleSender(context)
     private val picker = DefaultPebbleAndroidAppPicker.getInstance(context).apply { enableAutoSelect = false }
 
+    var installation: Long? = null
+        private set
+    private val candidate = ThreadLocalRandom.current().nextLong(1, 0x100000000L)
+
     var cacheCapacity = 24
         private set
 
     companion object {
-        private data class Reply(val watch: String, val capacity: Int?)
+        private data class Reply(val watch: String, val capacity: Int?, val installation: Long?)
         val APP: UUID = UUID.fromString("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
         private const val PHONE = "coredevices.coreapp"
         private val transmissionTimeout = 12.seconds
@@ -35,8 +39,8 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
         private val sequence = AtomicInteger(ThreadLocalRandom.current().nextInt(1, Int.MAX_VALUE))
         private val pending = ConcurrentHashMap<Int, Channel<Reply>>()
 
-        fun applied(request: Int, watch: String, capacity: Int?) {
-            pending[request]?.trySend(Reply(watch, capacity))
+        fun applied(request: Int, watch: String, capacity: Int?, installation: Long?) {
+            pending[request]?.trySend(Reply(watch, capacity, installation))
         }
 
         fun number(value: Long) = PebbleDictionaryItem.UInt32(value.toUInt())
@@ -78,8 +82,10 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
             withTimeout(acknowledgementTimeout) {
                 while (outstanding.isNotEmpty()) {
                     val reply = replies.receive()
-                    if (outstanding.remove(reply.watch) && reply.capacity != null)
-                        capacity = minOf(capacity, reply.capacity.coerceAtLeast(0))
+                    if (!outstanding.remove(reply.watch)) continue
+                    check(installation == null || installation == reply.installation) { "Watch installation changed during sync" }
+                    installation = reply.installation
+                    if (reply.capacity != null) capacity = minOf(capacity, reply.capacity.coerceAtLeast(0))
                 }
             }
             cacheCapacity = capacity
@@ -96,12 +102,12 @@ internal class WatchLink(context: Context, private val targets: List<WatchIdenti
     suspend fun openSession(allowLaunch: Boolean): Boolean {
         check(PHONE in picker.getAllEligibleApps()) { "Install the Pebble mobile app" }
         withTimeout(selectionTimeout) { picker.selectApp(PHONE) }
-        if (exchange(emptyMap())) return true
+        if (exchange(mapOf(WatchProtocol.INSTALLATION to number(candidate)))) return true
         if (!allowLaunch) return false
         withTimeout(transmissionTimeout) { sender.startAppOnTheWatch(APP, targets) }
         repeat(LAUNCH_ATTEMPTS) {
             delay(launchPollInterval)
-            if (exchange(emptyMap())) return true
+            if (exchange(mapOf(WatchProtocol.INSTALLATION to number(candidate)))) return true
         }
         error("Waiting for Event Alarm to open on the watch")
     }
