@@ -44,6 +44,35 @@ The companion currently synchronizes deadlines in the next 24 hours plus the con
 
 ## Package a release
 
-Use the development tool versions above. Set `EVENT_ALARM_KEYSTORE` and `EVENT_ALARM_KEY_ALIAS` for the maintained release signing key. Supply `EVENT_ALARM_STORE_PASSWORD` and `EVENT_ALARM_KEY_PASSWORD` through the local secret environment. From the repository root, run `scripts/package-release /path/to/new-output-directory`. It builds the PBW, signs the release APK, verifies its signature and prints the signing certificate fingerprint. Check the fingerprint against the prior release. Attach both resulting files to the same GitHub release tag after paired-device acceptance.
+For v1.2.0, use the same private key that signed any previously distributed APK you want to update in place. Compare its SHA-256 certificate fingerprint with the one from the prior APK:
+
+```sh
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs previous.apk
+keytool -list -v -keystore /path/to/existing-keystore -alias your-alias
+```
+
+For a first release with no existing release key, create one on your own machine. This Bash example prompts for the keystore password. Keep the keystore outside the checkout, back it up privately and save the password in your password manager. Future updates depend on both.
+
+```bash
+umask 077
+export EVENT_ALARM_KEYSTORE="$HOME/.local/share/event-alarm/release.p12"
+export EVENT_ALARM_KEY_ALIAS=event-alarm
+mkdir -p "$(dirname "$EVENT_ALARM_KEYSTORE")"
+keytool -genkeypair -storetype PKCS12 -keystore "$EVENT_ALARM_KEYSTORE" \
+  -alias "$EVENT_ALARM_KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 \
+  -dname "CN=yrodiere"
+```
+
+From the repository root, with the development tools above installed, package the pair. For an existing keystore, set the path and alias to its actual values first. This example uses the same password for the key and PKCS12 store.
+
+```bash
+read -rsp 'Keystore password: ' EVENT_ALARM_STORE_PASSWORD; echo
+export EVENT_ALARM_STORE_PASSWORD
+export EVENT_ALARM_KEY_PASSWORD="$EVENT_ALARM_STORE_PASSWORD"
+scripts/package-release "$PWD/../event-alarm-v1.2.0"
+unset EVENT_ALARM_STORE_PASSWORD EVENT_ALARM_KEY_PASSWORD
+```
+
+The script verifies the APK and prints its certificate fingerprint. Record that fingerprint for future releases. Attach the APK and PBW from the output directory to the same GitHub release. Android requires the installed APK and its update to share a signing identity. Moving from a debug build with a different signature requires uninstalling the debug app first, which removes its local settings. [Android app signing](https://developer.android.com/studio/publish/app-signing)
 
 The official app can also show its own Timeline reminder for the same event. In paired-emulator testing the firmware popup covered the Event Alarm screen. To keep calendar pins and use Event Alarm for alerts, leave **Settings → Phone → Calendar → Enable Calendar** on and turn off **Calendar Reminders** in the official app.
