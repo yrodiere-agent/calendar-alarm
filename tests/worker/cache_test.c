@@ -73,6 +73,9 @@ int main(void) {
   clock_seconds = 200;
   scan(NULL);
   assert(launches == 1);
+  AppWorkerMessage missing = {.data1 = 209};
+  cache_changed(ARM_FALLBACK, &missing);
+  assert(fallback_acks == 0);
   stored[3] = (Reminder){.state = SNOOZED, .end = 195, .due = 210};
   connected = true;
   AppWorkerMessage fallback = {.data1 = 210};

@@ -3,6 +3,7 @@
 #include "../../src/c/reminder.h"
 
 static AppTimer *timer;
+static bool fallback_scheduled;
 static uint32_t launched_through, timer_deadline;
 
 static void scan(void *unused) {
@@ -14,11 +15,13 @@ static void scan(void *unused) {
   uint32_t floor = persist_read_int(CONNECTED_THROUGH);
   uint32_t retired = floor;
   uint32_t fallback = persist_read_int(FALLBACK_TIME);
+  bool found_fallback = false;
   bool launch = false;
   for (int i = 0; i < ROWS; i++) {
     Reminder row = {0};
     if (persist_read_data(FIRST_ROW + i, &row, sizeof(row)) < (int)offsetof(Reminder, end)) continue;
     if (fallback && row.due == fallback && (row.state == SNOOZED || row.state == PENDING)) {
+      found_fallback = true;
       if (fallback <= now) {
         persist_write_int(FALLBACK_TIME, 0);
         launch = true;
@@ -44,6 +47,7 @@ static void scan(void *unused) {
     timer_deadline = next;
     timer = app_timer_register((next - now) * 1000, scan, NULL);
   }
+  fallback_scheduled = found_fallback && (fallback <= now || timer != NULL);
 }
 
 static void reschedule(void) {
@@ -64,7 +68,7 @@ static void cache_changed(uint16_t type, AppWorkerMessage *message) {
     uint32_t target = ((uint32_t)message->data0 << 16) | message->data1;
     if (persist_write_int(FALLBACK_TIME, target) != (int)sizeof(target)) return;
     reschedule();
-    app_worker_send_message(FALLBACK_ARMED, message);
+    if (fallback_scheduled) app_worker_send_message(FALLBACK_ARMED, message);
     return;
   }
   if (type != CACHE_CHANGED) return;
