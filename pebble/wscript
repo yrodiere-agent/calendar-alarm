@@ -38,7 +38,7 @@ def build(ctx):
     if release_version:
         for platform in ctx.env.TARGET_PLATFORMS:
             env = ctx.all_envs[platform]
-            env.PROJECT_INFO = dict(env.PROJECT_INFO, versionLabel=release_version.removesuffix('-beta'))
+            env.PROJECT_INFO = dict(env.PROJECT_INFO, versionLabel=release_version.partition('-')[0])
     ctx.load('pebble_sdk')
 
     build_worker = os.path.exists('worker_src')

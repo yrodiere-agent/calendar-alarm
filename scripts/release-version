@@ -5,16 +5,23 @@ import sys
 
 tag = sys.argv[1] if len(sys.argv) == 2 else ""
 component = r"(0|[1-9][0-9]*)"
-match = re.fullmatch(rf"v{component}\.{component}(?:\.{component})?(-beta)?", tag)
-if not match:
-    sys.exit("Expected vMAJOR.MINOR or vMAJOR.MINOR.PATCH with optional -beta and no leading zeroes.")
+match = re.fullmatch(rf"v{component}\.{component}(?:\.{component})?(?:-(beta|rc)([1-9][0-9]?)?)?", tag)
+if not match or (match[4] == "rc" and not match[5]):
+    sys.exit("Expected vMAJOR.MINOR or vMAJOR.MINOR.PATCH with optional -beta, -beta1…-beta99 or -rc1…-rc99 and no leading zeroes.")
 major, minor, patch = (int(value or 0) for value in match.groups()[:3])
 if major > 255 or minor > 255:
     sys.exit("Pebble firmware requires major and minor versions in the range 0–255.")
-if patch > 9999:
-    sys.exit("Android release version codes reserve four decimal digits for patch (0–9999).")
+if patch > 99:
+    sys.exit("Android release version codes allow patch versions in the range 0–99.")
 
+# Each numeric version has 200 slots: beta, beta1–99, rc1–99, stable.
+stage, number = match.groups()[3:]
+if stage == "beta":
+    slot = int(number or 0)
+elif stage == "rc":
+    slot = 99 + int(number)
+else:
+    slot = 199
+base = (major * 256 + minor) * 100 + patch
 print(f"CALENDAR_ALARM_VERSION={tag[1:]}")
-# Reserve adjacent codes so the stable APK can upgrade its beta.
-base = (major * 256 + minor) * 10000 + patch + 1
-print(f"CALENDAR_ALARM_VERSION_CODE={2 * base + int(not match[4])}")
+print(f"CALENDAR_ALARM_VERSION_CODE={base * 200 + slot + 1}")

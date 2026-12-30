@@ -19,7 +19,7 @@ Only events starting in the next 24 hours appear. Events are ordered by their ne
 
 When you open the Android companion, it checks the connected watchapp and may briefly open it. If the versions differ, use **Open GitHub release** at the top of Settings and download **calendar-alarm.pbw**.
 
-To test a beta, enable **Include prereleases** for Calendar Alarm in Obtainium. Download the PBW from the same GitHub tag and open it in the official Pebble app. The Pebble Appstore listing carries stable releases.
+To test a beta or release candidate, enable **Include prereleases** for Calendar Alarm in Obtainium. Download the PBW from the same GitHub tag and open it in the official Pebble app. The Pebble Appstore listing carries stable releases.
 
 ## Install from a release
 

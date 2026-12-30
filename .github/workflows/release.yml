@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version, e.g. 1.3.0 or 1.3.0-beta'
+        description: 'Release version, e.g. 1.3.0-beta1, 1.3.0-rc2 or 1.3.0'
         required: true
         type: string
 
@@ -89,7 +89,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
-          if [[ "$RELEASE_TAG" == *-beta ]]; then
+          if [[ "$RELEASE_TAG" == *-* ]]; then
             flags+=(--prerelease --latest=false)
           fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --verify-tag \
