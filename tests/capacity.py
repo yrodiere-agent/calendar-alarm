@@ -48,6 +48,15 @@ for index in range(10):
     apply(300 + index, {1: Uint32(now + index + 1), 2: Uint32(now),
                         3: CString("Queued live alarm"), 14: Uint32(1)})
     dismiss()
+# Hold all eight live slots at once. The ninth live delivery may displace only
+# the latest still-future cache entry. Both capacity and generation must change.
+revision = apply(400, {})[21]
+for index in range(8):
+    reply = apply(401 + index, {1: Uint32(now + 100 + index), 2: Uint32(now),
+                                3: CString("Live reserve"), 14: Uint32(1)})
+assert reply[16] == capacity - 1 and reply[21] == (revision + 1) & 0xffffffff, reply
+for _ in range(8):
+    dismiss()
 for index in range(capacity):
     apply(231 + index, {1: Uint32(now + index), 2: Uint32(now + 3600 + index), 4: Uint32(1)})
 dismiss()
