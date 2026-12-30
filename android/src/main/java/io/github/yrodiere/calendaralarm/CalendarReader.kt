@@ -19,6 +19,8 @@ internal class CalendarReader(private val context: Context) {
             "(${Events.STATUS} IS NULL OR ${Events.STATUS}!=${Events.STATUS_CANCELED})"
     }
 
+    val calendarByOccurrence = mutableMapOf<Long, String>()
+
     private val preferences = context.getSharedPreferences("settings", 0)
     private val ids = context.getSharedPreferences("occurrences", 0)
 
@@ -90,7 +92,7 @@ internal class CalendarReader(private val context: Context) {
         val calendars = if (excluded.isEmpty()) VISIBLE_ALARMS else
             "$VISIBLE_ALARMS AND ${Events.CALENDAR_ID} NOT IN (${excluded.joinToString(",")})"
         val columns = arrayOf(Instances.EVENT_ID, Instances.BEGIN, Instances.END, Instances.TITLE, Instances.DISPLAY_COLOR, Instances.CALENDAR_ID,
-            Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
+            Instances.CALENDAR_DISPLAY_NAME, Instances.ALL_DAY, Instances.SELF_ATTENDEE_STATUS, Instances.AVAILABILITY,
             Instances.OWNER_ACCOUNT, Instances.RRULE, Instances.RDATE, Instances.ORIGINAL_ID,
             Instances.ORIGINAL_INSTANCE_TIME, Instances.ORGANIZER)
         while (remaining > 0 && from <= last) {
@@ -148,6 +150,8 @@ internal class CalendarReader(private val context: Context) {
             else -> 0L
         }
         val id = occurrence("$series:$instance")
+        val calendar = c.text(Instances.CALENDAR_DISPLAY_NAME)
+        if (!calendar.isNullOrBlank()) calendarByOccurrence[id] = calendar
         for (due in deadlines) {
             val row = JSONObject().put("id", id).put("due", due).put("start", start).put("end", localEnd)
                 .put("title", WatchProtocol.title(c.text(Instances.TITLE))).put("allDay", allDay)

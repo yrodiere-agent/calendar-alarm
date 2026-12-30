@@ -114,8 +114,9 @@ class SyncJob : JobService() {
     private fun synchronize(resend: Boolean, firing: Long = 0) {
         val now = Instant.now().epochSecond
         val calendarAccess = checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        val reader = CalendarReader(this)
         val desired = if (calendarAccess)
-            CalendarReader(this).read(now, firing) else emptyMap()
+            reader.read(now, firing) else emptyMap()
         val delivered = getSharedPreferences("delivered", 0)
         // Keep ring history even if filters change or a zero catch-up window stops
         // returning the row between the exact alarm and a second provider signal.
@@ -127,7 +128,11 @@ class SyncJob : JobService() {
         DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val state = getSharedPreferences("status", 0)
         val snapshot = JSONArray()
-        upcoming.take(20).forEach { snapshot.put(JSONObject(it.value)) }
+        upcoming.take(20).forEach {
+            val row = JSONObject(it.value)
+            row.put("sourceCalendar", reader.calendarByOccurrence[row.getLong("id")])
+            snapshot.put(row)
+        }
         state.edit().putString("upcoming", snapshot.toString()).apply()
         val watchId = contentResolver.query(connectedWatches, arrayOf(PebbleKitProviderContract.ConnectedWatch.ID),
             null, null, null)?.use { if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(PebbleKitProviderContract.ConnectedWatch.ID)) else null }
