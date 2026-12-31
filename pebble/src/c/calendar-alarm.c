@@ -185,8 +185,8 @@ static void alarm_layout(void) {
   text_layer_set_font(body, title_font);
   text_layer_set_font(heading, date_font);
   text_layer_set_font(actions, relative_font);
-  layer_set_frame(text_layer_get_layer(body), GRect(left, top, width, title_h));
-  layer_set_frame(text_layer_get_layer(heading), GRect(left, top + title_h, width, date_h));
+  layer_set_frame(text_layer_get_layer(body), GRect(left, top + date_h, width, title_h));
+  layer_set_frame(text_layer_get_layer(heading), GRect(left, top, width, date_h));
   layer_set_frame(text_layer_get_layer(actions), GRect(left, top + title_h + date_h, width, relative_h));
 }
 

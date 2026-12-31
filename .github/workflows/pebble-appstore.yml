@@ -55,4 +55,6 @@ jobs:
             --source "https://github.com/yrodiere/calendar-alarm" \
             --description "$(cat appstore/description.txt)" \
             --icon-small appstore/pebble-80.png --icon-large appstore/pebble-144.png \
-            --screenshots appstore/*_alarm.png --replace-screenshots
+            --screenshots appstore/emery_alarm.png appstore/emery_alarm_2_long_title.png \
+              appstore/emery_alarm_3_all_day.png appstore/flint_alarm.png appstore/gabbro_alarm.png \
+            --replace-screenshots
