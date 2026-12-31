@@ -38,11 +38,17 @@ class MainActivity : AppCompatActivity() {
     private enum class Page(val title: String) { SETTINGS("Settings"), CALENDARS("Calendars"), UPCOMING("Upcoming") }
     private var page = Page.SETTINGS
     private lateinit var form: LinearLayout
-    private val settings by lazy { getSharedPreferences("settings", 0) }
+    private val settings by lazy {
+        getSharedPreferences("settings", 0).also {
+            if (it.contains("response.accepted") || it.contains("duration.timed") || it.contains("response.unknown"))
+                it.edit().remove("response.accepted").remove("duration.timed").remove("response.unknown").apply()
+        }
+    }
     private val status by lazy { getSharedPreferences("status", 0) }
     private var upcomingList: LinearLayout? = null
     private var receipts: SharedPreferences? = null
     private var syncStatus: TextView? = null
+    private lateinit var syncButton: MaterialButton
     private lateinit var testResult: TextView
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> showStatus() }
 
@@ -114,6 +120,21 @@ class MainActivity : AppCompatActivity() {
         val toolbar = MaterialToolbar(this).apply { setTitle(R.string.app_name) }
         root.addView(toolbar)
         setSupportActionBar(toolbar)
+        val actions = LinearLayout(this).apply {
+            setPaddingRelative(dp(20), 0, dp(20), 0)
+            root.addView(this)
+        }
+        actions.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) {
+            TestReminder.start(applicationContext)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        syncButton = button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
+            SyncJob.request(this, resend = true)
+        }
+        actions.addView(syncButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        testResult = label(root, "", MaterialR.style.TextAppearance_Material3_BodyMedium).apply {
+            setPaddingRelative(dp(20), 0, dp(20), 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
         val tabs = TabLayout(this)
         for (destination in Page.entries) tabs.addTab(tabs.newTab().setText(destination.title), destination == page)
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -152,6 +173,9 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     private fun showStatus() {
+        val result = status.getString("testResult", "").orEmpty()
+        testResult.text = result
+        testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
         syncStatus?.text = status.getString("message", "Reading calendar…")
         if (page == Page.UPCOMING) showUpcoming()
         if (page != Page.SETTINGS) return
@@ -160,15 +184,11 @@ class MainActivity : AppCompatActivity() {
         versionMessage.text = if (installed.isNullOrEmpty())
             "The watchapp does not report its version. Install the PBW for companion $companionVersion."
         else "Watchapp $installed differs from companion $companionVersion. Install the matching PBW."
-        val result = status.getString("testResult", "").orEmpty()
-        testResult.text = result
-        testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun showUpcoming() {
         val list = upcomingList ?: return
         val watch = status.getString("currentWatch", null)
-        val verified = watch != null && status.getString("verifiedWatch", null) == watch
         val current = watch?.let { getSharedPreferences("watch.$it", 0) }
         if (receipts !== current) {
             receipts?.unregisterOnSharedPreferenceChangeListener(listener)
@@ -179,19 +199,58 @@ class MainActivity : AppCompatActivity() {
         val rows = org.json.JSONArray(status.getString("upcoming", "[]"))
         val now = java.time.Instant.now().epochSecond
         val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        var count = 0
+        var children = list
         for (i in 0 until rows.length()) {
             val row = rows.getJSONObject(i)
             val deadline = row.getLong("due")
             if (deadline <= now) continue
+            count++
+            if (count > SyncJob.OFFLINE_LIMIT + 10) continue
+            if (count == 1 || count == SyncJob.OFFLINE_LIMIT + 1) {
+                val title = if (count == 1) "Next for watch" else "Later reminders"
+                heading(title, list)
+                children = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPaddingRelative(dp(24), 0, 0, 0)
+                    list.addView(this)
+                }
+            }
             val key = "${row.getLong("id")}:$deadline"
             val source = row.remove("sourceCalendar") as? String
-            val delivery = WatchInventory.delivery(current, key, row.toString(), verified)
-            label(list, row.getString("title"), MaterialR.style.TextAppearance_Material3_TitleMedium)
-            if (!source.isNullOrBlank()) label(list, source, MaterialR.style.TextAppearance_Material3_BodyMedium)
-            label(list, "${format.format(java.util.Date(deadline * 1000))} · $delivery",
-                MaterialR.style.TextAppearance_Material3_BodyMedium)
+            val delivery = WatchInventory.delivery(current, key, row.toString(), format)
+            reminderTitle(children, row.getString("title"), source)
+            val body = MaterialR.style.TextAppearance_Material3_BodyMedium
+            label(children, format.format(java.util.Date(deadline * 1000)), body)
+            label(children, delivery, body).apply {
+                gravity = Gravity.END
+                setTypeface(typeface, android.graphics.Typeface.ITALIC)
+            }
         }
-        if (list.childCount == 0) label(list, "No upcoming reminders", MaterialR.style.TextAppearance_Material3_BodyMedium)
+        val remaining = count - SyncJob.OFFLINE_LIMIT - 10
+        if (remaining > 0) {
+            val footer = resources.getQuantityString(R.plurals.more_reminders, remaining, remaining)
+            label(children, footer, MaterialR.style.TextAppearance_Material3_BodyMedium)
+        }
+        if (count == 0) label(list, "No upcoming reminders", MaterialR.style.TextAppearance_Material3_BodyMedium)
+    }
+
+    private fun reminderTitle(parent: LinearLayout, title: String, calendar: String?) {
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+            parent.addView(this)
+        }
+        val body = MaterialR.style.TextAppearance_Material3_BodyMedium
+        label(line, title, MaterialR.style.TextAppearance_Material3_TitleMedium)
+            .layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        if (!calendar.isNullOrBlank()) {
+            label(line, calendar, body).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                gravity = Gravity.END
+                setPaddingRelative(dp(8), 0, 0, 0)
+            }
+        }
     }
 
     override fun onStart() {
@@ -228,8 +287,8 @@ class MainActivity : AppCompatActivity() {
             parent.addView(this)
         }
 
-    private fun heading(text: String) {
-        label(form, text, MaterialR.style.TextAppearance_Material3_TitleMedium)
+    private fun heading(text: String, parent: LinearLayout = form) {
+        label(parent, text, MaterialR.style.TextAppearance_Material3_TitleMedium)
             .setPadding(0, dp(18), 0, dp(4))
     }
 
@@ -253,10 +312,9 @@ class MainActivity : AppCompatActivity() {
     private fun group(title: String, key: String, description: Int, values: List<FilterChoice>) {
         heading(title)
         supportingText(form, description)
-        for (choice in values) {
+        for (choice in values.filterNot { it.alwaysIncluded }) {
             val value = choice.key
-            val name = if (key == "response" && value == "unknown") "No known invitation response"
-                else value.replaceFirstChar { it.uppercaseChar() }
+            val name = value.replaceFirstChar { it.uppercaseChar() }
             check(key, value, name)
         }
     }
@@ -329,6 +387,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         renderedWithCalendarAccess = hasCalendarAccess()
+        syncButton.isEnabled = renderedWithCalendarAccess
         upcomingList = null
         receipts?.unregisterOnSharedPreferenceChangeListener(listener)
         receipts = null
@@ -339,10 +398,6 @@ class MainActivity : AppCompatActivity() {
                 if (hasCalendarAccess()) {
                     syncStatus = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
                     showStatus()
-                    form.addView(button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
-                        SyncJob.request(this, resend = true)
-                    })
-                    heading("Next 20 reminders")
                     upcomingList = LinearLayout(this).also {
                         it.orientation = LinearLayout.VERTICAL
                         form.addView(it)
@@ -369,10 +424,6 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Open $url in a browser", Toast.LENGTH_LONG).show()
             }
         })
-        form.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { TestReminder.start(applicationContext) },
-            LinearLayout.LayoutParams(-2, -2))
-        testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
-        testResult.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         showStatus()
         heading(getString(R.string.battery_heading))
         batteryStatus = label(form, "", MaterialR.style.TextAppearance_Material3_BodyLarge)

@@ -6,6 +6,8 @@ import org.junit.Test
 import java.util.UUID
 
 class WatchInventoryTest {
+    private val format = java.text.DateFormat.getDateTimeInstance()
+
     @Test fun onlyConfirmedFutureCorrectionsCanLaunchIncludingRetries() {
         val key = "42:200"
         val original = """{"title":"original"}"""
@@ -37,13 +39,13 @@ class WatchInventoryTest {
             inventory.identify(1)
             inventory.records.edit().putString(key, row).putString("config", "settings").commit()
             inventory.reconcileRevision(1)
-            assertEquals("Awaiting confirmation", WatchInventory.delivery(inventory.records, key, row, true))
+            assertEquals("Synced", WatchInventory.delivery(inventory.records, key, row, format))
             assertEquals("settings", inventory.records.getString("config", null))
             assertEquals(false, WatchInventory.needsForegroundSync(inventory.records.all, mapOf(key to row), 100))
             assertEquals(true, WatchInventory.needsForegroundSync(inventory.records.all, emptyMap(), 100))
             inventory.records.edit().putString(key, row).commit()
             inventory.reconcileRevision(1)
-            assertEquals("Sent to watch", WatchInventory.delivery(inventory.records, key, row, true))
+            assertEquals("Synced", WatchInventory.delivery(inventory.records, key, row, format))
         } finally {
             context.deleteSharedPreferences("watch.$watch")
         }
@@ -54,21 +56,30 @@ class WatchInventoryTest {
         val watches = List(2) { UUID.randomUUID().toString() }
         val first = WatchInventory(context, watches[0])
         val second = WatchInventory(context, watches[1])
-        fun label(inventory: WatchInventory, version: String = "row", verified: Boolean = true) =
-            WatchInventory.delivery(inventory.records, "42:100", version, verified)
+        val key = "42:100"
+        val row = """{"title":"Upcoming"}"""
+        fun label(inventory: WatchInventory, version: String = row) =
+            WatchInventory.delivery(inventory.records, key, version, format)
         try {
             first.identify(1)
-            first.records.edit().putString("42:100", "pending:row").commit()
-            assertEquals("Awaiting confirmation", label(first))
-            assertEquals("Not sent", label(first, "edit"))
-            first.records.edit().putString("42:100", "row").commit()
-            WatchInventory(context, watches[0]).identify(1)
-            assertEquals("Sent to watch", label(first))
-            assertEquals("Awaiting confirmation", label(first, verified = false))
+            assertEquals("Sync pending", label(first))
+            first.sendReminder(key, row) {}
+            val time = first.records.getLong("confirmed.$key", 0)
+            org.junit.Assert.assertTrue(time > 0)
+            val synced = "Synced on ${format.format(java.util.Date(time))}"
+            assertEquals(synced, label(WatchInventory(context, watches[0])))
+            first.reconcileRevision(1)
+            assertEquals(synced, label(first))
+            val failure = runCatching { first.sendReminder(key, row) { error("No acknowledgement") } }
+            org.junit.Assert.assertTrue(failure.isFailure)
+            assertEquals("Sync failed", label(first))
+            assertEquals("Sync pending", label(first, "edit"))
+            first.sendReminder(key, row) {}
+            org.junit.Assert.assertTrue(label(first).startsWith("Synced on "))
             second.identify(1)
-            assertEquals("Not sent", label(second))
+            assertEquals("Sync pending", label(second))
             first.identify(2)
-            assertEquals("Not sent", label(first))
+            assertEquals("Sync pending", label(first))
         } finally {
             watches.forEach { context.deleteSharedPreferences("watch.$it") }
         }

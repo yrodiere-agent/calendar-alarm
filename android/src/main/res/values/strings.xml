@@ -5,8 +5,8 @@
     <string name="catchup_summary">How far back the watch checks for missed reminders when it starts or syncs.</string>
     <string name="backlight_summary">Light the watch for up to 60 seconds when an alarm appears. Choose zero to leave the light off.</string>
     <string name="calendar_summary">Choose which calendars send reminders to your watch.</string>
-    <string name="attendance_summary">Choose which invitation responses to include. Personal events count as “No known invitation response”.</string>
-    <string name="duration_summary">Include reminders for timed events, all-day events, or both.</string>
+    <string name="attendance_summary">This filter always includes accepted invitations and events you organize.</string>
+    <string name="duration_summary">Timed events are always included by this filter.</string>
     <string name="availability_summary">Choose which events to include based on how they mark your time in the calendar.</string>
     <string name="battery_heading">Battery optimization</string>
     <string name="battery_exempt">Status: Exempt</string>
@@ -14,4 +14,8 @@
     <string name="battery_summary">An exemption helps the companion send calendar changes to your Pebble while your phone is idle.</string>
     <string name="battery_request">Request exemption</string>
     <string name="battery_request_unavailable">Android could not open the battery optimization request.</string>
+    <plurals name="more_reminders">
+        <item quantity="one">+%1$d more reminder</item>
+        <item quantity="other">+%1$d more reminders</item>
+    </plurals>
 </resources>

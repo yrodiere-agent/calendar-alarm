@@ -14,6 +14,42 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CompanionActivityTest {
+    @Test fun upcomingGroupsByCachePriorityAndCountsOverflow() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.READ_CALENDAR)
+        val status = context.getSharedPreferences("status", 0)
+        val original = status.getString("upcoming", null)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    fun views(text: String): List<View> = arrayListOf<View>().also {
+                        activity.window.decorView.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT)
+                    }
+                    val tab = views("Upcoming").filterIsInstance<android.widget.TextView>().single()
+                    (tab.parent as View).performClick()
+                    val rows = org.json.JSONArray()
+                    val now = System.currentTimeMillis() / 1000
+                    for (n in 0..36) {
+                        rows.put(org.json.JSONObject().put("id", n + 1).put("due", now + n * 86400L)
+                            .put("title", "Reminder #$n!"))
+                    }
+                    status.edit().putString("upcoming", rows.toString()).commit()
+                    assertTrue(views("Next for watch").isNotEmpty())
+                    assertTrue(views("Later reminders").isNotEmpty())
+                    fun parentOf(n: Int) = views("Reminder #$n!").single().parent.parent
+                    assertEquals(parentOf(1), parentOf(24))
+                    assertTrue(parentOf(24) !== parentOf(25))
+                    assertEquals(parentOf(25), parentOf(34))
+                    assertTrue(views("Reminder #35!").isEmpty())
+                    assertTrue(views("+2 more reminders").isNotEmpty())
+                }
+            }
+        } finally {
+            status.edit().putString("upcoming", original).commit()
+        }
+    }
+
     @Test fun syntheticReminderReportsDisconnectedWithoutCalendarAccess() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
