@@ -60,7 +60,7 @@ When a filter or a relevant event property changes, reconcile the watch schedule
 
 ## CORE-007 Ringing alarm screen
 
-Show the event name and the occurrence’s start time on the ringing screen. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
+Show the event name and the occurrence’s start time on the ringing screen. For timed events, also show how far the event start is from the current watch time, including after a snooze. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
 
 When the same occurrence has additional upcoming reminders, show up to two of their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
 
