@@ -20,6 +20,9 @@ class CompanionActivityTest {
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.READ_CALENDAR)
         val status = context.getSharedPreferences("status", 0)
         val original = status.getString("upcoming", null)
+        val exemptionPrompt = instrumentation.addMonitor(
+            IntentFilter(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply { addDataScheme("package") },
+            ActivityResult(Activity.RESULT_CANCELED, null), true)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
@@ -27,7 +30,6 @@ class CompanionActivityTest {
                         activity.window.decorView.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT)
                     }
                     val tab = views("Upcoming").filterIsInstance<android.widget.TextView>().single()
-                    (tab.parent as View).performClick()
                     val rows = org.json.JSONArray()
                     val now = System.currentTimeMillis() / 1000
                     for (n in 0..36) {
@@ -35,6 +37,8 @@ class CompanionActivityTest {
                             .put("title", "Reminder #$n!"))
                     }
                     status.edit().putString("upcoming", rows.toString()).commit()
+                    generateSequence(tab.parent) { it.parent }
+                        .filterIsInstance<com.google.android.material.tabs.TabLayout.TabView>().first().performClick()
                     assertTrue(views("Next for watch").isNotEmpty())
                     assertTrue(views("Later reminders").isNotEmpty())
                     fun parentOf(n: Int) = views("Reminder #$n!").single().parent.parent
@@ -46,6 +50,7 @@ class CompanionActivityTest {
                 }
             }
         } finally {
+            instrumentation.removeMonitor(exemptionPrompt)
             status.edit().putString("upcoming", original).commit()
         }
     }

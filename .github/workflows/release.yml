@@ -25,27 +25,29 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Derive package versions from the tag
         run: scripts/release-version "$RELEASE_TAG" >> "$GITHUB_ENV"
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
       - name: Install Pebble SDK
         run: |
-          uv tool install --python 3.13 pebble-tool
-          "$HOME/.local/bin/pebble" sdk install 4.44
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-java@v4
+          uv sync --locked
+          "$GITHUB_WORKSPACE/.venv/bin/pebble" sdk install 4.44
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
       - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.9.2'
-      - uses: 1password/install-cli-action@9a0c9dd934086b7ab1d90115d455bda1c53c2bdb # v2
+      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
       - name: Sign and verify APK and package matching PBW
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
@@ -63,7 +65,7 @@ jobs:
           export CALENDAR_ALARM_KEY_ALIAS=calendar-alarm
           scripts/package-release dist
           echo "$RELEASE_TAG" > dist/release-tag
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: calendar-alarm-release
           path: dist/
@@ -75,9 +77,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: github.event_name == 'workflow_dispatch'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: calendar-alarm-release
           path: dist

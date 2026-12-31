@@ -69,10 +69,10 @@ cc -std=c99 -Wall -Werror tests/reminder.c -o /tmp/reminder-test && /tmp/reminde
 cc -std=c99 -Wall -Werror -Itests/worker tests/worker/cache_test.c -o /tmp/cache-test && /tmp/cache-test
 gradle -p android assembleDebug testDebugUnitTest
 gradle -p android connectedDebugAndroidTest
-(cd pebble && pebble build) && uv run --with pillow python tests/emery.py
-"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/foreground.py
-"$(dirname "$(readlink -f "$(command -v pebble)")")/python" tests/capacity.py
-uv run --with pillow python tests/colors.py
+(cd pebble && pebble build) && uv run --locked python tests/emery.py
+uv run --locked python tests/foreground.py
+uv run --locked python tests/capacity.py
+uv run --locked python tests/colors.py
 ```
 
 The phone encoder and emery test share a wire-format fixture. The emulator test moves its timestamps to a live deadline, reads the alarm title from the screen, presses Down, and checks the watchface after dismissal and redelivery. GitHub Actions runs these checks on pull requests and pushes to main.
