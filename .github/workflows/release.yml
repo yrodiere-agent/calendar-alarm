@@ -36,7 +36,7 @@ jobs:
           uv sync --locked
           "$GITHUB_WORKSPACE/.venv/bin/pebble" sdk install 4.44
           echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
