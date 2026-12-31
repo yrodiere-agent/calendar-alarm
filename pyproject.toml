@@ -1,0 +1,8 @@
+[project]
+name = "calendar-alarm-tooling"
+version = "0.0.0"
+requires-python = "==3.13.*"
+dependencies = [
+    "pebble-tool==5.5.1",
+    "pillow",
+]
