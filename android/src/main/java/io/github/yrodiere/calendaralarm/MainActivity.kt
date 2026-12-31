@@ -195,9 +195,12 @@ class MainActivity : AppCompatActivity() {
             receipts = current
             current?.registerOnSharedPreferenceChangeListener(listener)
         }
+        renderUpcoming(list, org.json.JSONArray(status.getString("upcoming", "[]")), current,
+            java.time.Instant.now().epochSecond)
+    }
+
+    internal fun renderUpcoming(list: LinearLayout, rows: org.json.JSONArray, current: SharedPreferences?, now: Long) {
         list.removeAllViews()
-        val rows = org.json.JSONArray(status.getString("upcoming", "[]"))
-        val now = java.time.Instant.now().epochSecond
         val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
         var count = 0
         var children = list
