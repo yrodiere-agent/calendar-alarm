@@ -4,6 +4,21 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class DeliveryOrderTest {
+    @Test fun earlierInsertionOpensSyncOnlyUntilConfirmed() {
+        val existing = "7:500"
+        val row = """{"title":"Review"}"""
+        val saved = mapOf(existing to row, "1:90" to row)
+        fun needsSync(key: String, records: Map<String, String> = saved): Boolean {
+            val desired = mapOf(existing to row, key to row)
+            return WatchInventory.hasStaleFutureRows(records, desired, 100)
+        }
+        assertTrue(needsSync("8:300"))
+        assertTrue(needsSync("8:300", saved + ("8:300" to "pending:$row")))
+        assertFalse(needsSync("8:300", saved + ("8:300" to row)))
+        assertFalse(needsSync("8:600"))
+        assertFalse(needsSync("8:500"))
+    }
+
     @Test fun fullWatchReclaimsSlotAndAppliesSettingsBeforeItRings() {
         val slots = (1..24).map(Int::toString).toMutableSet()
         var timeout = 30
