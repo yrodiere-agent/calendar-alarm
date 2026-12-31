@@ -50,6 +50,11 @@ class CalendarIntegrationTest {
                     put(Events.EVENT_TIMEZONE, "UTC")
                 }))
                 val alert = event(account)
+                resolver.insert(CalendarContract.Attendees.CONTENT_URI, ContentValues().apply {
+                    put(CalendarContract.Attendees.EVENT_ID, ContentUris.parseId(alert))
+                    put(CalendarContract.Attendees.ATTENDEE_EMAIL, account)
+                    put(CalendarContract.Attendees.ATTENDEE_STATUS, CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED)
+                })
                 event("$account silent")
                 val reminder = requireNotNull(resolver.insert(Reminders.CONTENT_URI, ContentValues().apply {
                     put(Reminders.EVENT_ID, ContentUris.parseId(alert))
@@ -62,7 +67,20 @@ class CalendarIntegrationTest {
                 val reader = CalendarReader(context)
                 val occurrence = reader.read(now).values.map(::JSONObject).single { it.getString("title") == account }
                 assertEquals(account, reader.calendarByOccurrence[occurrence.getLong("id")])
-                assertEquals(listOf(account to start - 300), schedule())
+                val filters = context.getSharedPreferences("settings", 0)
+                val oldFilters = filters.all
+                val fixed = listOf("response.accepted", "duration.timed", "response.unknown")
+                try {
+                    filters.edit().apply { fixed.forEach { putBoolean(it, false) } }.commit()
+                    assertEquals(listOf(account to start - 300), schedule())
+                } finally {
+                    filters.edit().apply {
+                        for (key in fixed) {
+                            val previous = oldFilters[key] as? Boolean
+                            if (previous == null) remove(key) else putBoolean(key, previous)
+                        }
+                    }.commit()
+                }
                 resolver.update(reminder, ContentValues().apply { put(Reminders.MINUTES, 10) }, null, null)
                 assertEquals(listOf(account to start - 600), schedule())
                 assertEquals(listOf(account to start - 600), schedule(start + 599))
@@ -98,7 +116,16 @@ class CalendarIntegrationTest {
                     put(Reminders.MINUTES, 5)
                     put(Reminders.METHOD, Reminders.METHOD_ALERT)
                 })
-                val scanned = schedule()
+                val previousUnknown = filters.all["response.unknown"] as? Boolean
+                val scanned = try {
+                    filters.edit().putBoolean("response.unknown", false).commit()
+                    schedule()
+                } finally {
+                    filters.edit().apply {
+                        if (previousUnknown == null) remove("response.unknown")
+                        else putBoolean("response.unknown", previousUnknown)
+                    }.commit()
+                }
                 assertEquals(200, scanned.size)
                 assertEquals(start - 300, scanned.first().second)
                 assertEquals(start - 300 + 199 * 86400L, scanned.last().second)

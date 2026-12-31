@@ -38,11 +38,17 @@ class MainActivity : AppCompatActivity() {
     private enum class Page(val title: String) { SETTINGS("Settings"), CALENDARS("Calendars"), UPCOMING("Upcoming") }
     private var page = Page.SETTINGS
     private lateinit var form: LinearLayout
-    private val settings by lazy { getSharedPreferences("settings", 0) }
+    private val settings by lazy {
+        getSharedPreferences("settings", 0).also {
+            if (it.contains("response.accepted") || it.contains("duration.timed") || it.contains("response.unknown"))
+                it.edit().remove("response.accepted").remove("duration.timed").remove("response.unknown").apply()
+        }
+    }
     private val status by lazy { getSharedPreferences("status", 0) }
     private var upcomingList: LinearLayout? = null
     private var receipts: SharedPreferences? = null
     private var syncStatus: TextView? = null
+    private lateinit var syncButton: MaterialButton
     private lateinit var testResult: TextView
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> showStatus() }
 
@@ -114,6 +120,21 @@ class MainActivity : AppCompatActivity() {
         val toolbar = MaterialToolbar(this).apply { setTitle(R.string.app_name) }
         root.addView(toolbar)
         setSupportActionBar(toolbar)
+        val actions = LinearLayout(this).apply {
+            setPaddingRelative(dp(20), 0, dp(20), 0)
+            root.addView(this)
+        }
+        actions.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) {
+            TestReminder.start(applicationContext)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        syncButton = button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
+            SyncJob.request(this, resend = true)
+        }
+        actions.addView(syncButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        testResult = label(root, "", MaterialR.style.TextAppearance_Material3_BodyMedium).apply {
+            setPaddingRelative(dp(20), 0, dp(20), 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
         val tabs = TabLayout(this)
         for (destination in Page.entries) tabs.addTab(tabs.newTab().setText(destination.title), destination == page)
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -152,6 +173,9 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     private fun showStatus() {
+        val result = status.getString("testResult", "").orEmpty()
+        testResult.text = result
+        testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
         syncStatus?.text = status.getString("message", "Reading calendar…")
         if (page == Page.UPCOMING) showUpcoming()
         if (page != Page.SETTINGS) return
@@ -160,9 +184,6 @@ class MainActivity : AppCompatActivity() {
         versionMessage.text = if (installed.isNullOrEmpty())
             "The watchapp does not report its version. Install the PBW for companion $companionVersion."
         else "Watchapp $installed differs from companion $companionVersion. Install the matching PBW."
-        val result = status.getString("testResult", "").orEmpty()
-        testResult.text = result
-        testResult.visibility = if (result.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun showUpcoming() {
@@ -291,10 +312,9 @@ class MainActivity : AppCompatActivity() {
     private fun group(title: String, key: String, description: Int, values: List<FilterChoice>) {
         heading(title)
         supportingText(form, description)
-        for (choice in values) {
+        for (choice in values.filterNot { it.alwaysIncluded }) {
             val value = choice.key
-            val name = if (key == "response" && value == "unknown") "No known invitation response"
-                else value.replaceFirstChar { it.uppercaseChar() }
+            val name = value.replaceFirstChar { it.uppercaseChar() }
             check(key, value, name)
         }
     }
@@ -367,6 +387,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         renderedWithCalendarAccess = hasCalendarAccess()
+        syncButton.isEnabled = renderedWithCalendarAccess
         upcomingList = null
         receipts?.unregisterOnSharedPreferenceChangeListener(listener)
         receipts = null
@@ -377,9 +398,6 @@ class MainActivity : AppCompatActivity() {
                 if (hasCalendarAccess()) {
                     syncStatus = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
                     showStatus()
-                    form.addView(button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
-                        SyncJob.request(this, resend = true)
-                    })
                     upcomingList = LinearLayout(this).also {
                         it.orientation = LinearLayout.VERTICAL
                         form.addView(it)
@@ -406,10 +424,6 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Open $url in a browser", Toast.LENGTH_LONG).show()
             }
         })
-        form.addView(button("Test reminder", MaterialR.attr.materialButtonStyle) { TestReminder.start(applicationContext) },
-            LinearLayout.LayoutParams(-2, -2))
-        testResult = label(form, "", MaterialR.style.TextAppearance_Material3_BodyMedium)
-        testResult.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         showStatus()
         heading(getString(R.string.battery_heading))
         batteryStatus = label(form, "", MaterialR.style.TextAppearance_Material3_BodyLarge)

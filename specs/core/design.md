@@ -34,7 +34,7 @@ PebbleKit 2 exposes the active watchapp UUID and name. To identify the exact ins
 
 ## Attendance filtering for CORE-006
 
-Classify each occurrence using the calendar user's own response. An invitation awaiting a reply and a personal appointment are separate cases, so disabling unanswered invitations can preserve personal reminders. Providers can omit attendance data. Use the no-known-response group when the companion cannot establish invitation or response status. Verify personal appointments and unanswered invitations from both Google Calendar and Outlook on Android. [Android attendance statuses](https://developer.android.com/reference/android/provider/CalendarContract.AttendeesColumns).
+Classify each occurrence using the calendar user's own response. An invitation awaiting a reply and a personal appointment are separate cases, so disabling unanswered invitations can preserve personal reminders. Providers can omit attendance data. Match organizer and calendar owner addresses case-insensitively to identify self-organized events. Include reminders with insufficient response data as a separate fallback. Verify personal appointments and unanswered invitations from both Google Calendar and Outlook on Android. [Android attendance statuses](https://developer.android.com/reference/android/provider/CalendarContract.AttendeesColumns).
 
 Proposed defaults for review include every attendance group except declined and all values for duration type and availability. Classify missing or unrecognized availability as unknown so users can choose how to handle it.
 

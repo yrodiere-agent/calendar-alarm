@@ -30,8 +30,8 @@ internal class CalendarReader(private val context: Context) {
             "Calendar provider unavailable"
         }
 
-    private fun included(group: String, value: String) =
-        preferences.getBoolean("$group.$value", value != "declined")
+    private fun included(group: String, choice: FilterChoice) =
+        choice.alwaysIncluded || preferences.getBoolean("$group.${choice.key}", choice != Attendance.DECLINED)
 
     private fun occurrence(identity: String): Long {
         val existing = ids.getLong(identity, 0)
@@ -43,13 +43,14 @@ internal class CalendarReader(private val context: Context) {
         return id
     }
 
-    private fun response(status: Int, event: Long, owner: String?, organizer: String?): Attendance =
-        when (status) {
+    private fun response(status: Int, event: Long, owner: String?, organizer: String?): Attendance {
+        if (!owner.isNullOrBlank() && owner.equals(organizer, ignoreCase = true)) return Attendance.ORGANIZED_MYSELF
+        return when (status) {
             Attendees.ATTENDEE_STATUS_ACCEPTED -> Attendance.ACCEPTED
             Attendees.ATTENDEE_STATUS_DECLINED -> Attendance.DECLINED
             Attendees.ATTENDEE_STATUS_TENTATIVE -> Attendance.TENTATIVE
             Attendees.ATTENDEE_STATUS_INVITED -> Attendance.UNANSWERED
-            else -> if (owner == null || owner.equals(organizer, ignoreCase = true)) Attendance.UNKNOWN
+            else -> if (owner.isNullOrBlank()) Attendance.UNKNOWN
             else query(Attendees.CONTENT_URI, arrayOf(Attendees.ATTENDEE_STATUS),
                 "${Attendees.EVENT_ID}=? AND ${Attendees.ATTENDEE_EMAIL}=? COLLATE NOCASE",
                 event.toString(), owner).use { cursor ->
@@ -60,6 +61,7 @@ internal class CalendarReader(private val context: Context) {
                 }
             }
         }
+    }
 
     private fun triggers(event: Long, start: Long, localStart: Long) = buildList {
         query(Reminders.CONTENT_URI, arrayOf(Reminders.MINUTES, Reminders.METHOD),
@@ -138,9 +140,9 @@ internal class CalendarReader(private val context: Context) {
             Events.AVAILABILITY_TENTATIVE -> Availability.TENTATIVE
             else -> Availability.UNKNOWN
         }
-        if (!included("duration", (if (allDay) EventLength.ALL_DAY else EventLength.TIMED).key) ||
-            !included("availability", availability.key) ||
-            !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)).key)) return true
+        if (!included("duration", if (allDay) EventLength.ALL_DAY else EventLength.TIMED) ||
+            !included("availability", availability) ||
+            !included("response", response(c.int(Instances.SELF_ATTENDEE_STATUS), event, c.text(Instances.OWNER_ACCOUNT), c.text(Instances.ORGANIZER)))) return true
         val localStart = if (allDay) Instant.ofEpochSecond(start).atZone(ZoneOffset.UTC).toLocalDate()
             .atStartOfDay(ZoneId.systemDefault()).toEpochSecond() else start
         val triggers = triggers(event, start, localStart).filter { it in 1..LAST_WATCH_SECOND }.distinct().sorted()
