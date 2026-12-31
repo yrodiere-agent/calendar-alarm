@@ -22,7 +22,7 @@ import java.util.concurrent.Future
 class SyncJob : JobService() {
     companion object {
         private const val CHANGES = 1
-        private const val OFFLINE_LIMIT = 24
+        internal const val OFFLINE_LIMIT = 24
         private const val PERIODIC = 2
         private const val NOW = 3
         private const val DUE = 5
@@ -153,7 +153,7 @@ class SyncJob : JobService() {
         DeadlineReceiver.schedule(this, upcoming.firstOrNull()?.key?.substringAfter(':')?.toLong())
         val state = getSharedPreferences("status", 0)
         val snapshot = JSONArray()
-        upcoming.take(20).forEach {
+        upcoming.forEach {
             val row = JSONObject(it.value)
             row.put("sourceCalendar", reader.calendarByOccurrence[row.getLong("id")])
             snapshot.put(row)
@@ -179,21 +179,20 @@ class SyncJob : JobService() {
         val settings = getSharedPreferences("settings", 0)
         val config = alarmConfiguration(settings)
         val intervals = config.values.joinToString(":")
-        val cacheThrough = now + Duration.ofDays(1).seconds
-        val cache = upcoming.takeWhile { it.key.substringAfter(':').toLong() <= cacheThrough }.take(OFFLINE_LIMIT)
+        val cache = upcoming.take(OFFLINE_LIMIT)
         val retained = (elapsed + cache).map { it.key }.toSet()
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this, listOf(WatchIdentifier(watchId))).use { link ->
             val launchable = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             state.edit().remove("verifiedWatch").apply()
-            val correctCache = calendarAccess && WatchInventory.needsForegroundSync(known.all, desired, now, cacheThrough)
+            val correctCache = calendarAccess && WatchInventory.needsForegroundSync(known.all, desired, now)
             if (!link.open(allowLaunch = launchable.isNotEmpty() || correctCache)) {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return
             }
             state.edit().putString("verifiedWatch", watchId.takeIf { link.installation != null }).apply()
             val previousConfig = known.getString("config", "").orEmpty()
-            val obsolete = (known.all.keys + legacy.all.keys) - "installation" - "cacheRevision" - "config" - retained
+            val obsolete = (known.all.keys + legacy.all.keys).filter(WatchInventory::isReminderKey).toSet() - retained
             val due = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             fun cancel(key: String) {
                 val (id, deadline) = key.split(':')
@@ -201,7 +200,7 @@ class SyncJob : JobService() {
                 val pending = WatchInventory.pendingWrite(known.getString(key, null), desired[key], null)
                 known.edit().putString(key, pending).store()
                 link.apply(WatchLink.reminder(row, true))
-                known.edit().remove(key).store()
+                known.edit().remove(key).remove("confirmed.$key").remove("failed.$key").store()
             }
             DeliveryOrder.send(resend || link.installation == null || intervals != previousConfig, obsolete, due,
                 configure = {
@@ -220,12 +219,11 @@ class SyncJob : JobService() {
                 if (known.contains(key)) cancel(key)
             }
             for ((key, row) in admitted) {
-                if (!resend && link.installation != null && row == known.getString(key, "")) continue
-                // Keep the identity even if the watch applies the update and the reply is lost.
-                val pending = WatchInventory.pendingWrite(known.getString(key, null), row, row)
-                known.edit().putString(key, pending).store()
-                link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.OFFLINE_CACHE to WatchLink.number(1)))
-                known.edit().putString(key, row).store()
+                if (!resend && link.installation != null && row == known.getString(key, null)
+                    && known.contains("confirmed.$key") && !known.contains("failed.$key")) continue
+                inventory.sendReminder(key, row) {
+                    link.apply(WatchLink.reminder(JSONObject(row), false) + (WatchProtocol.OFFLINE_CACHE to WatchLink.number(1)))
+                }
             }
             legacy.edit().clear().store()
             link.apply(buildMap {

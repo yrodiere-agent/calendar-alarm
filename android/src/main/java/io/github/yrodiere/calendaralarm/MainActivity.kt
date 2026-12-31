@@ -168,7 +168,6 @@ class MainActivity : AppCompatActivity() {
     private fun showUpcoming() {
         val list = upcomingList ?: return
         val watch = status.getString("currentWatch", null)
-        val verified = watch != null && status.getString("verifiedWatch", null) == watch
         val current = watch?.let { getSharedPreferences("watch.$it", 0) }
         if (receipts !== current) {
             receipts?.unregisterOnSharedPreferenceChangeListener(listener)
@@ -179,19 +178,58 @@ class MainActivity : AppCompatActivity() {
         val rows = org.json.JSONArray(status.getString("upcoming", "[]"))
         val now = java.time.Instant.now().epochSecond
         val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        var count = 0
+        var children = list
         for (i in 0 until rows.length()) {
             val row = rows.getJSONObject(i)
             val deadline = row.getLong("due")
             if (deadline <= now) continue
+            count++
+            if (count > SyncJob.OFFLINE_LIMIT + 10) continue
+            if (count == 1 || count == SyncJob.OFFLINE_LIMIT + 1) {
+                val title = if (count == 1) "Next for watch" else "Later reminders"
+                heading(title, list)
+                children = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPaddingRelative(dp(24), 0, 0, 0)
+                    list.addView(this)
+                }
+            }
             val key = "${row.getLong("id")}:$deadline"
             val source = row.remove("sourceCalendar") as? String
-            val delivery = WatchInventory.delivery(current, key, row.toString(), verified)
-            label(list, row.getString("title"), MaterialR.style.TextAppearance_Material3_TitleMedium)
-            if (!source.isNullOrBlank()) label(list, source, MaterialR.style.TextAppearance_Material3_BodyMedium)
-            label(list, "${format.format(java.util.Date(deadline * 1000))} · $delivery",
-                MaterialR.style.TextAppearance_Material3_BodyMedium)
+            val delivery = WatchInventory.delivery(current, key, row.toString(), format)
+            reminderTitle(children, row.getString("title"), source)
+            val body = MaterialR.style.TextAppearance_Material3_BodyMedium
+            label(children, format.format(java.util.Date(deadline * 1000)), body)
+            label(children, delivery, body).apply {
+                gravity = Gravity.END
+                setTypeface(typeface, android.graphics.Typeface.ITALIC)
+            }
         }
-        if (list.childCount == 0) label(list, "No upcoming reminders", MaterialR.style.TextAppearance_Material3_BodyMedium)
+        val remaining = count - SyncJob.OFFLINE_LIMIT - 10
+        if (remaining > 0) {
+            val footer = resources.getQuantityString(R.plurals.more_reminders, remaining, remaining)
+            label(children, footer, MaterialR.style.TextAppearance_Material3_BodyMedium)
+        }
+        if (count == 0) label(list, "No upcoming reminders", MaterialR.style.TextAppearance_Material3_BodyMedium)
+    }
+
+    private fun reminderTitle(parent: LinearLayout, title: String, calendar: String?) {
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+            parent.addView(this)
+        }
+        val body = MaterialR.style.TextAppearance_Material3_BodyMedium
+        label(line, title, MaterialR.style.TextAppearance_Material3_TitleMedium)
+            .layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        if (!calendar.isNullOrBlank()) {
+            label(line, calendar, body).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                gravity = Gravity.END
+                setPaddingRelative(dp(8), 0, 0, 0)
+            }
+        }
     }
 
     override fun onStart() {
@@ -228,8 +266,8 @@ class MainActivity : AppCompatActivity() {
             parent.addView(this)
         }
 
-    private fun heading(text: String) {
-        label(form, text, MaterialR.style.TextAppearance_Material3_TitleMedium)
+    private fun heading(text: String, parent: LinearLayout = form) {
+        label(parent, text, MaterialR.style.TextAppearance_Material3_TitleMedium)
             .setPadding(0, dp(18), 0, dp(4))
     }
 
@@ -342,7 +380,6 @@ class MainActivity : AppCompatActivity() {
                     form.addView(button("Sync now", MaterialR.attr.materialButtonOutlinedStyle) {
                         SyncJob.request(this, resend = true)
                     })
-                    heading("Next 20 reminders")
                     upcomingList = LinearLayout(this).also {
                         it.orientation = LinearLayout.VERTICAL
                         form.addView(it)
