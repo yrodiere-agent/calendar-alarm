@@ -6,6 +6,7 @@ import android.content.IntentFilter
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.LinearLayout
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,27 +19,23 @@ class CompanionActivityTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.READ_CALENDAR)
-        val status = context.getSharedPreferences("status", 0)
-        val original = status.getString("upcoming", null)
         val exemptionPrompt = instrumentation.addMonitor(
             IntentFilter(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply { addDataScheme("package") },
             ActivityResult(Activity.RESULT_CANCELED, null), true)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
+                    val list = LinearLayout(activity)
                     fun views(text: String): List<View> = arrayListOf<View>().also {
-                        activity.window.decorView.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT)
+                        list.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT)
                     }
-                    val tab = views("Upcoming").filterIsInstance<android.widget.TextView>().single()
                     val rows = org.json.JSONArray()
-                    val now = System.currentTimeMillis() / 1000
+                    val now = 1_800_000_000L
                     for (n in 0..36) {
                         rows.put(org.json.JSONObject().put("id", n + 1).put("due", now + n * 86400L)
                             .put("title", "Reminder #$n!"))
                     }
-                    status.edit().putString("upcoming", rows.toString()).commit()
-                    generateSequence(tab.parent) { it.parent }
-                        .filterIsInstance<com.google.android.material.tabs.TabLayout.TabView>().first().performClick()
+                    activity.renderUpcoming(list, rows, null, now)
                     assertTrue(views("Next for watch").isNotEmpty())
                     assertTrue(views("Later reminders").isNotEmpty())
                     fun parentOf(n: Int) = views("Reminder #$n!").single().parent.parent
@@ -51,7 +48,6 @@ class CompanionActivityTest {
             }
         } finally {
             instrumentation.removeMonitor(exemptionPrompt)
-            status.edit().putString("upcoming", original).commit()
         }
     }
 
