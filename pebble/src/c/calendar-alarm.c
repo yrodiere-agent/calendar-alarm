@@ -140,7 +140,7 @@ static void alarm_details(uint32_t now) {
              relative_times[low].future : relative_times[low].past);
     // Keep the number with its prefix on the first line of the countdown.
     char *unit = strrchr(details, ' ');
-    if (unit && delta > 0) *unit = '\n';
+    if (unit && delta > 0 && strcmp(unit, " min") != 0) *unit = '\n';
   }
 }
 
