@@ -2,6 +2,7 @@
 
 #include "reminder.h"
 #include "history.h"
+#include "relative_time.h"
 
 typedef struct { uint32_t snooze, timeout, catchup, backlight, vibration; } Settings;
 static Settings settings = {600, 30, 43200, 5, 0};
@@ -79,9 +80,23 @@ static void release_light(void) {
   }
 }
 
+static void idle_layout(void) {
+  GSize screen = layer_get_bounds(window_get_root_layer(window)).size;
+  int left = PBL_IF_ROUND_ELSE(22, 4);
+  int width = screen.w - left - ACTION_BAR_WIDTH - 4;
+  int h = screen.h;
+  layer_set_frame(text_layer_get_layer(heading), GRect(left, h/9, width, 31));
+  layer_set_frame(text_layer_get_layer(body), GRect(left, h/9 + 34, width, h/3 + 10));
+  layer_set_frame(text_layer_get_layer(actions), GRect(left, 2*h/3, width, h/3));
+  text_layer_set_font(heading, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  text_layer_set_font(body, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  text_layer_set_font(actions, fonts_get_system_font(FONT_KEY_GOTHIC_18));
+}
+
 static void stop(void) {
   release_light();
   ringing = -1;
+  idle_layout();
   vibes_cancel();
 }
 
@@ -100,57 +115,67 @@ static void alarm_details(uint32_t now) {
     strftime(start_text, sizeof(start_text), event->all_day ? "All day · %d %b" : "%a %H:%M",
              event->all_day ? gmtime(&start) : localtime(&start));
   } else snprintf(start_text, sizeof(start_text), "Calendar alarm");
-  GRect heading_bounds = layer_get_bounds(text_layer_get_layer(heading));
-  GFont heading_font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
-  GSize heading_size = graphics_text_layout_get_content_size(start_text, heading_font,
-      GRect(0, 0, heading_bounds.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
-  text_layer_set_font(heading, heading_size.h <= heading_bounds.size.h ? heading_font :
-                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
   details[0] = 0;
-  uint32_t after = now;
-  for (int line = 0; line < 2; line++) {
-    time_t earliest = 0;
-    for (int i = 0; i < ROWS; i++) {
-      if (rows[i].occurrence == event->occurrence && pending(&rows[i]) &&
-          rows[i].due > after && (!earliest || rows[i].due < (uint32_t)earliest))
-        earliest = rows[i].due;
+  if (start) {
+    int64_t delta = (int64_t)event->start - now;
+    if (event->all_day) {
+      // Android encodes a calendar date as UTC midnight, even west of UTC.
+      time_t instant = now;
+      int64_t local_seconds = (int64_t)now + localtime(&instant)->tm_gmtoff;
+      int days = event->start / 86400 - (local_seconds - (local_seconds < 0 ? 86399 : 0)) / 86400;
+      if (days >= -1 && days <= 1) {
+        snprintf(details, sizeof(details), "%s", days == 0 ? "Today" : days > 0 ? "Tomorrow" : "Yesterday");
+        return;
+      }
+      delta = (int64_t)days * 86400;
     }
-    if (!earliest) break;
-    char formatted[24];
-    strftime(formatted, sizeof(formatted), "%a %H:%M", localtime(&earliest));
-    size_t used = strlen(details);
-    snprintf(details + used, sizeof(details) - used, "%s%s", line ? "\n" : "Next: ", formatted);
-    GRect room = layer_get_bounds(text_layer_get_layer(actions));
-    GSize needed = graphics_text_layout_get_content_size(details, fonts_get_system_font(FONT_KEY_GOTHIC_18),
-        GRect(0, 0, room.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
-    if (needed.h > room.size.h) {
-      details[used] = 0;
-      break;
+    uint64_t distance = delta < 0 ? -delta : delta;
+    size_t low = 0, high = ARRAY_LENGTH(relative_times);
+    while (low + 1 < high) {
+      size_t mid = (low + high) / 2;
+      if (relative_times[mid].from <= distance) low = mid;
+      else high = mid;
     }
-    after = earliest;
+    snprintf(details, sizeof(details), "%s", delta >= 0 ?
+             relative_times[low].future : relative_times[low].past);
+    // Keep the number with its prefix on the first line of the countdown.
+    char *unit = strrchr(details, ' ');
+    if (unit && delta > 0) *unit = '\n';
   }
 }
 
-static void fit_alarm_title(const char *title) {
-  GRect frame = layer_get_bounds(text_layer_get_layer(body));
-  int height = layer_get_bounds(window_get_root_layer(window)).size.h;
-  GRect body_frame = layer_get_frame(text_layer_get_layer(body));
-  int bottom = height - PBL_IF_ROUND_ELSE(height / 8, 3);
-  int available = bottom - body_frame.origin.y;
-  const char *sizes[] = {FONT_KEY_GOTHIC_28_BOLD, FONT_KEY_GOTHIC_24_BOLD, FONT_KEY_GOTHIC_18_BOLD};
-  for (unsigned i = 0; i < ARRAY_LENGTH(sizes); i++) {
-    GFont font = fonts_get_system_font(sizes[i]);
-    GSize needed = graphics_text_layout_get_content_size(title, font,
-        GRect(0, 0, frame.size.w, 1024), GTextOverflowModeWordWrap, GTextAlignmentCenter);
-    if (needed.h + 4 > available && i + 1 < ARRAY_LENGTH(sizes)) continue;
-    text_layer_set_font(body, font);
-    body_frame.size.h = (available < needed.h + 4 ? available : needed.h + 4);
-    layer_set_frame(text_layer_get_layer(body), body_frame);
-    int y = body_frame.origin.y + body_frame.size.h;
-    layer_set_frame(text_layer_get_layer(actions),
-                    GRect(body_frame.origin.x, y, body_frame.size.w, bottom - y));
-    break;
+static int text_height(const char *text, GFont font, int width) {
+  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, width, 1024),
+           GTextOverflowModeWordWrap, GTextAlignmentCenter).h;
+}
+
+static void alarm_layout(void) {
+  GSize screen = layer_get_bounds(window_get_root_layer(window)).size;
+  bool small = screen.h < 200;
+  int left = PBL_IF_ROUND_ELSE(25, 3);
+  int width = screen.w - ACTION_BAR_WIDTH - left - 3;
+  int inset = PBL_IF_ROUND_ELSE(screen.h / 12, 3);
+  int room = screen.h - 2 * inset;
+  GFont title_font = fonts_get_system_font(small ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_BITHAM_42_BOLD);
+  GFont date_font = fonts_get_system_font(small ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_24);
+  GFont relative_font = fonts_get_system_font(small || rows[ringing].all_day ? FONT_KEY_GOTHIC_28 : FONT_KEY_BITHAM_42_LIGHT);
+  int date_h = text_height(start_text, date_font, width) + 4;
+  int relative_h = *details ? text_height(details, relative_font, width) + 4 : 0;
+  int available = room - date_h - relative_h;
+  if (available < text_height("Ag", title_font, width) + 4) {
+    relative_font = fonts_get_system_font(FONT_KEY_GOTHIC_28);
+    relative_h = *details ? text_height(details, relative_font, width) + 4 : 0;
+    available = room - date_h - relative_h;
   }
+  int title_h = text_height(rows[ringing].title, title_font, width) + 4;
+  if (title_h > available) title_h = available;
+  int top = inset + (available - title_h) / 2;
+  text_layer_set_font(body, title_font);
+  text_layer_set_font(heading, date_font);
+  text_layer_set_font(actions, relative_font);
+  layer_set_frame(text_layer_get_layer(body), GRect(left, top, width, title_h));
+  layer_set_frame(text_layer_get_layer(heading), GRect(left, top + title_h, width, date_h));
+  layer_set_frame(text_layer_get_layer(actions), GRect(left, top + title_h + date_h, width, relative_h));
 }
 
 static void alarm_colors(void) {
@@ -234,7 +259,6 @@ static bool reconcile(bool alarm_finished) {
       light_enable(true);
       light_until = now + settings.backlight;
     }
-    fit_alarm_title(rows[due].title);
     expires = now + settings.timeout;
     next_buzz = now;
   }
@@ -281,7 +305,10 @@ static bool reconcile(bool alarm_finished) {
     text_layer_set_text(actions, "");
     return true;
   }
-  if (ringing >= 0) alarm_details(now);
+  if (ringing >= 0) {
+    alarm_details(now);
+    alarm_layout();
+  }
   text_layer_set_text(heading, ringing >= 0 ? start_text : "Calendar Alarm");
   text_layer_set_text(body, ringing >= 0 ? rows[ringing].title :
                       next >= 0 ? rows[next].title : "No reminders scheduled");
@@ -412,7 +439,6 @@ static void receive(DictionaryIterator *d, void *ctx) {
       notify_worker();
     }
   }
-  if (slot == ringing) fit_alarm_title(r->title);
   reconcile(false);
   if (r->state != OFFLINE_CACHE && (armed || worker_armed || !wakeup_expected)) acknowledge(d);
 }
@@ -449,12 +475,9 @@ static void configure(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_DOWN, click);
 }
 
-static TextLayer *label(int y, int h, const char *font) {
+static TextLayer *label(void) {
   Layer *root = window_get_root_layer(window);
-  int w = layer_get_bounds(root).size.w;
-  int margin = PBL_IF_ROUND_ELSE(22, 4);
-  TextLayer *layer = text_layer_create(GRect(margin, y, w - margin - ACTION_BAR_WIDTH - 4, h));
-  text_layer_set_font(layer, fonts_get_system_font(font));
+  TextLayer *layer = text_layer_create(GRectZero);
   text_layer_set_background_color(layer, GColorClear);
   text_layer_set_text_alignment(layer, GTextAlignmentCenter);
   layer_add_child(root, text_layer_get_layer(layer));
@@ -475,10 +498,11 @@ int main(void) {
   persist_read_data(SETTINGS, &settings, sizeof(settings));
   if (persist_exists(WAKE_ID)) wakeup_query(persist_read_int(WAKE_ID), &armed);
   window = window_create();
-  int h = layer_get_bounds(window_get_root_layer(window)).size.h;
-  heading = label(h/9, 31, FONT_KEY_GOTHIC_24_BOLD);
-  body = label(h/9 + 34, h/3 + 10, FONT_KEY_GOTHIC_24_BOLD);
-  actions = label(2*h/3, h/3, FONT_KEY_GOTHIC_18);
+  heading = label();
+  body = label();
+  actions = label();
+  idle_layout();
+  text_layer_set_overflow_mode(body, GTextOverflowModeTrailingEllipsis);
   action_bar = action_bar_layer_create();
   snooze_icon = gbitmap_create_with_resource(RESOURCE_ID_ICON_SNOOZE);
   dismiss_icon = gbitmap_create_with_resource(RESOURCE_ID_ICON_DISMISS);

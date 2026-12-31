@@ -60,9 +60,9 @@ When a filter or a relevant event property changes, reconcile the watch schedule
 
 ## CORE-007 Ringing alarm screen
 
-Show the event name and the occurrence’s start time on the ringing screen. For timed events, also show how far the event start is from the current watch time, including after a snooze. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
+Show the event name and the occurrence’s start time on the ringing screen. For timed events, also show how far the event start is from the current watch time, including after a snooze. For all-day events show the calendar date and a relative label with day-level precision, using the current local date. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
 
-When the same occurrence has additional upcoming reminders, show up to two of their scheduled times on this screen, earliest first. Size the event name and start time for reading at a glance on the wrist. Use the space remaining after the event name, start time and button actions. Omit reminder times that do not fit.
+Place the bold event title first, the regular-weight day and start time second, and the large relative time last. Reserve space for both times. Truncate an overlong title with an ellipsis. Omit subsequent reminder times. Use a relative-time formatting library for the countdown, including offline. In the approved “Design review” example, show “Thu 10:30” in regular weight and “In 10” above “minutes” in larger type. Use this same example for the Appstore screenshot on every supported platform.
 
 ## CORE-008 Test reminder
 
