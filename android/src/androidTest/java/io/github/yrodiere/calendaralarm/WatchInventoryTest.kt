@@ -13,7 +13,7 @@ class WatchInventoryTest {
         fun launches(receipt: String?, desired: String?, now: Long = 100): Boolean {
             val saved = receipt?.let { mapOf(key to it) } ?: emptyMap()
             val calendar = desired?.let { mapOf(key to it) } ?: emptyMap()
-            return WatchInventory.hasStaleFutureRows(saved, calendar, now)
+            return WatchInventory.needsForegroundSync(saved, calendar, now)
         }
         assertEquals(false, launches(null, edited))
         assertEquals(false, launches(original, original))
@@ -39,8 +39,8 @@ class WatchInventoryTest {
             inventory.reconcileRevision(1)
             assertEquals("Awaiting confirmation", WatchInventory.delivery(inventory.records, key, row, true))
             assertEquals("settings", inventory.records.getString("config", null))
-            assertEquals(false, WatchInventory.hasStaleFutureRows(inventory.records.all, mapOf(key to row), 100))
-            assertEquals(true, WatchInventory.hasStaleFutureRows(inventory.records.all, emptyMap(), 100))
+            assertEquals(false, WatchInventory.needsForegroundSync(inventory.records.all, mapOf(key to row), 100))
+            assertEquals(true, WatchInventory.needsForegroundSync(inventory.records.all, emptyMap(), 100))
             inventory.records.edit().putString(key, row).commit()
             inventory.reconcileRevision(1)
             assertEquals("Sent to watch", WatchInventory.delivery(inventory.records, key, row, true))

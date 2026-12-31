@@ -179,13 +179,14 @@ class SyncJob : JobService() {
         val settings = getSharedPreferences("settings", 0)
         val config = alarmConfiguration(settings)
         val intervals = config.values.joinToString(":")
-        val cache = upcoming.takeWhile { it.key.substringAfter(':').toLong() <= now + Duration.ofDays(1).seconds }.take(OFFLINE_LIMIT)
+        val cacheThrough = now + Duration.ofDays(1).seconds
+        val cache = upcoming.takeWhile { it.key.substringAfter(':').toLong() <= cacheThrough }.take(OFFLINE_LIMIT)
         val retained = (elapsed + cache).map { it.key }.toSet()
         status("${desired.size} calendar reminders · connecting to watch")
         WatchLink(this, listOf(WatchIdentifier(watchId))).use { link ->
             val launchable = elapsed.filter { !delivered.contains(it.key) && canLaunch(it.key) }
             state.edit().remove("verifiedWatch").apply()
-            val correctCache = calendarAccess && WatchInventory.hasStaleFutureRows(known.all, desired, now)
+            val correctCache = calendarAccess && WatchInventory.needsForegroundSync(known.all, desired, now, cacheThrough)
             if (!link.open(allowLaunch = launchable.isNotEmpty() || correctCache)) {
                 status("${desired.size} calendar reminders · waiting for next alarm to refresh watch")
                 return

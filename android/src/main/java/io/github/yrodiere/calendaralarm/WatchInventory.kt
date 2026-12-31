@@ -37,11 +37,22 @@ internal class WatchInventory(context: Context, watchId: String) {
             else -> "pending:$sending"
         }
 
-        fun hasStaleFutureRows(records: Map<String, *>, desired: Map<String, String>, now: Long) =
-            records.any { (key, value) ->
-                val deadline = key.substringAfter(':', "").toLongOrNull()
-                deadline != null && deadline > now && needsCorrection(value as? String, desired[key])
+        fun needsForegroundSync(records: Map<String, *>, desired: Map<String, String>, now: Long,
+                                cacheThrough: Long = Long.MAX_VALUE): Boolean {
+            var firstConfirmed = Long.MAX_VALUE
+            for ((key, value) in records) {
+                val deadline = key.substringAfter(':', "").toLongOrNull() ?: continue
+                val receipt = value as? String
+                if (deadline <= now || !previouslyConfirmed(receipt)) continue
+                if (needsCorrection(receipt, desired[key])) return true
+                firstConfirmed = minOf(firstConfirmed, deadline)
             }
+            if (firstConfirmed == Long.MAX_VALUE) return false
+            return desired.keys.any { key ->
+                val deadline = key.substringAfter(':').toLong()
+                deadline > now && deadline < firstConfirmed && deadline <= cacheThrough
+            }
+        }
 
         fun delivery(records: SharedPreferences?, key: String, version: String, verified: Boolean): String {
             val receipt = records?.getString(key, null)
