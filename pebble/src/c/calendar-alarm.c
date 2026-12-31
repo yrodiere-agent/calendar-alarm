@@ -149,6 +149,18 @@ static int text_height(const char *text, GFont font, int width) {
            GTextOverflowModeWordWrap, GTextAlignmentCenter).h;
 }
 
+static GFont alarm_title_font(const char *title, bool small) {
+  unsigned characters = 0;
+  for (const unsigned char *p = (const unsigned char *)title; *p; ++p) {
+    // Count each UTF-8 character once, regardless of its byte length.
+    if ((*p & 0xc0) != 0x80) ++characters;
+  }
+  if (characters > sizeof("Design review") - 1) {
+    return fonts_get_system_font(small ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_BITHAM_30_BLACK);
+  }
+  return fonts_get_system_font(small ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_BITHAM_42_BOLD);
+}
+
 static void alarm_layout(void) {
   GSize screen = layer_get_bounds(window_get_root_layer(window)).size;
   bool small = screen.h < 200;
@@ -156,7 +168,7 @@ static void alarm_layout(void) {
   int width = screen.w - ACTION_BAR_WIDTH - left - 3;
   int inset = PBL_IF_ROUND_ELSE(screen.h / 12, 3);
   int room = screen.h - 2 * inset;
-  GFont title_font = fonts_get_system_font(small ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_BITHAM_42_BOLD);
+  GFont title_font = alarm_title_font(rows[ringing].title, small);
   GFont date_font = fonts_get_system_font(small ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_24);
   GFont relative_font = fonts_get_system_font(small || rows[ringing].all_day ? FONT_KEY_GOTHIC_28 : FONT_KEY_BITHAM_42_LIGHT);
   int date_h = text_height(start_text, date_font, width) + 4;

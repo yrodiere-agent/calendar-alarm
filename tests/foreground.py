@@ -3,6 +3,7 @@ import subprocess
 import time
 from pathlib import Path
 from queue import Queue
+from tempfile import TemporaryDirectory
 from uuid import UUID
 
 from libpebble2.communication import PebbleConnection
@@ -11,6 +12,7 @@ from libpebble2.communication.transports.qemu.protocol import QemuBluetoothConne
 from pebble_tool.commands.emucontrol import send_data_to_qemu
 from libpebble2.services.appmessage import AppMessageService, CString, Uint32
 from pebble_tool.sdk.emulator import ManagedEmulatorTransport
+from pebble_tool.commands.screenshot import ScreenshotCommand
 
 alarm = UUID("e2ca6b4e-92b1-4216-b1e1-2f264c1ed97f")
 sentinel = UUID("8ae4426d-b56e-4dfe-99b0-b92899ab9330")
@@ -75,3 +77,40 @@ try:
 finally:
     send_data_to_qemu(watch.transport, QemuBluetoothConnection(connected=True))
 print("Correction acknowledged and closed; cancelled deadline stayed silent offline.")
+
+# Sample the raw emery LCD. App screenshots normalize away the backlight:
+# white is 100 on an unlit panel and 255 when fully lit.
+with TemporaryDirectory() as frames:
+    def panel_peaks(seconds):
+        peaks = []
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            image = ScreenshotCommand._grab_qemu_monitor_image_fast(
+                watch.transport.qemu_monitor_port, frames, len(peaks))
+            peaks.append(max(high for _, high in image.convert("RGB").getextrema()))
+            Path(frames, f"frame_{len(peaks)-1:04d}.ppm").unlink()
+            time.sleep(.1)
+        return peaks
+
+    assert max(panel_peaks(.3)) <= 100, "Expected an unlit watch before sync"
+    watch.send_packet(AppRunState(data=AppRunStateStart(uuid=alarm)))
+    assert max(panel_peaks(2)) <= 100, "Foreground launch lit the backlight"
+    assert foreground() == alarm
+    messages.send_message(alarm, {0: Uint32(1), 5: Uint32(600), 6: Uint32(30),
+                                  7: Uint32(43200), 19: Uint32(3), 9: Uint32(127)})
+    assert acks.get(timeout=5) == 127
+    assert max(panel_peaks(1)) <= 100, "Sync-only update lit the backlight"
+    now = int(time.time())
+    messages.send_message(alarm, {0: Uint32(1), 1: Uint32(now), 2: Uint32(now),
+                                  3: CString("Alarm during foreground sync"), 14: Uint32(1),
+                                  9: Uint32(128)})
+    assert acks.get(timeout=5) == 128
+    assert max(panel_peaks(1)) == 255, "Real alarm did not light the backlight"
+    time.sleep(3)
+    assert max(panel_peaks(.5)) <= 100, "Backlight stayed on beyond its interval"
+    messages.send_message(alarm, {0: Uint32(1), 5: Uint32(600), 6: Uint32(30),
+                                  7: Uint32(43200), 19: Uint32(5), 9: Uint32(129)})
+    assert acks.get(timeout=5) == 129
+    subprocess.run(["pebble", "emu-button", "--emulator", "emery", "--vnc", "click", "down"],
+                   check=True)
+print("Foreground sync stayed unlit until a real alarm requested light.")

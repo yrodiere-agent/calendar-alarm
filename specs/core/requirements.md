@@ -62,7 +62,7 @@ When a filter or a relevant event property changes, reconcile the watch schedule
 
 Show the event name and the occurrence’s start time on the ringing screen. For timed events, also show how far the event start is from the current watch time, including after a snooze. For all-day events show the calendar date and a relative label with day-level precision, using the current local date. Use a right-hand action bar like the built-in Alarms app, with Snooze aligned to Up and Dismiss aligned to Down. Back also snoozes. Select leaves the alarm ringing.
 
-Place the bold event title first, the regular-weight day and start time second, and the large relative time last. Reserve space for both times. Truncate an overlong title with an ellipsis. Omit subsequent reminder times. Use a relative-time formatting library for the countdown, including offline. In the approved “Design review” example, show “Thu 10:30” in regular weight and “In 10” above “minutes” in larger type. Use this same example for the Appstore screenshot on every supported platform.
+Use standard Pebble system fonts. Place the bold event title first, the regular-weight day and start time second, and the large relative time last. Use a smaller bold title when the event name is longer than “Design review” (13 characters). Reserve space for both times. Truncate an overlong title with an ellipsis. Omit subsequent reminder times. Use a relative-time formatting library for the countdown, including offline. In the approved “Design review” example, show “Thu 10:30” in regular weight and “In 10” above “minutes” in larger type. Use this same example for the Appstore screenshot on every supported platform.
 
 ## CORE-008 Test reminder
 
@@ -96,7 +96,7 @@ On color-capable watches, match the ringing screen background to the Android eve
 
 ## CORE-015 Alarm backlight
 
-Configure alarm backlight duration in Android Settings from 0 to 60 seconds, default 5. Zero disables alarm-controlled lighting. Start the interval when each alarm becomes visible, including after snooze. Release the light when the interval or alarm ends.
+Configure alarm backlight duration in Android Settings from 0 to 60 seconds, default 5. Zero disables alarm-controlled lighting. Start the interval when each alarm becomes visible, including after snooze. Release the light when the interval or alarm ends. A foreground sync-only session must leave the backlight off if it was off. If a real alarm becomes visible during the session, apply its configured backlight interval.
 
 ## CORE-016 Alarm vibration
 
