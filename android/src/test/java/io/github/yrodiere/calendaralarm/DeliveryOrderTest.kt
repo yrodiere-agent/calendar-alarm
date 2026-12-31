@@ -10,7 +10,7 @@ class DeliveryOrderTest {
         val saved = mapOf(existing to row, "1:90" to row)
         fun needsSync(key: String, records: Map<String, String> = saved): Boolean {
             val desired = mapOf(existing to row, key to row)
-            return WatchInventory.hasStaleFutureRows(records, desired, 100)
+            return WatchInventory.needsForegroundSync(records, desired, 100)
         }
         assertTrue(needsSync("8:300"))
         assertTrue(needsSync("8:300", saved + ("8:300" to "pending:$row")))
