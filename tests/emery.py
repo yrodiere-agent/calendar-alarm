@@ -41,9 +41,11 @@ def expect_alarm(name, title):
     while True:
         screen = screenshot(name)
         enlarged = output / (name + "-ocr.png")
-        screen.resize((screen.width * 4, screen.height * 4), Image.Resampling.NEAREST).save(enlarged)
+        # Read the event separately from the action bar. Large titles can span lines.
+        content = screen.crop((0, 0, screen.width - 30, screen.height))
+        content.resize((content.width * 4, content.height * 4), Image.Resampling.NEAREST).save(enlarged)
         words = subprocess.check_output(["tesseract", str(enlarged), "stdout", "--psm", "6"], text=True)
-        if title.lower() in words.lower():
+        if title.lower() in " ".join(words.lower().split()):
             return screen
         assert time.monotonic() < end, f"{name}: {words}"
         time.sleep(1)

@@ -76,9 +76,9 @@ Bind the five-second test to the connection on which the user requested it. Inva
 
 ## Alarm layout for CORE-007 and CORE-014
 
-Use the SDK action bar for the Up and Down icons. Reserve `ACTION_BAR_WIDTH` for the current model, put “All day” before the date, and measure the title against the available text frame before falling back to the smaller bold font. The ring screen keeps its own text layers for the event and subsequent reminder times. [SDK ActionBarLayer](https://developer.repebble.com/docs/c/User_Interface/Layers/ActionBarLayer/)
+Reserve space for the SDK action bar, the regular-weight start date and the large relative label before measuring the bold title. Use Pebble’s trailing-ellipsis overflow mode within the remaining height. The B3 layout uses the space previously occupied by additional reminder times.
 
-Iterate on larger event title and start-time fonts using short and multiline titles on Duo, Round 2 and Time 2. Compare screenshots for clipping near the action bar and round edges, then check readability at a glance on a physical watch. Drop additional reminder times first when space is tight. Choose final sizes after that review.
+Generate the English relative-time transitions with Babel’s `format_timedelta` at development time. Bundle the table so the C watchapp can look up labels using its own clock while disconnected and after snoozes. Android encodes all-day dates as UTC midnight. Compare that date with the watch’s local calendar date before choosing the day-level label.
 
 Resolve the event or calendar color on Android and send one optional background color with the reminder. Preserve it for offline alarms and snoozes. Map it to the watch palette before choosing whichever of black or white gives greater contrast. Check light and dark backgrounds, missing colors and monochrome rendering.
 
